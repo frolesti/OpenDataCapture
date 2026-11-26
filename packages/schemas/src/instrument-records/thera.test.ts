@@ -94,12 +94,12 @@ describe('THERA protocol', () => {
 
     it('permits filling a missing earlier visit after V4 and never invents an advisory window', () => {
       expect(validateTheraVisit('V1', first.data, [baseline, fourth], undefined, false, true)).toBeUndefined();
-      expect(theraVisitDateWarning('V2', {})).toContain('no consta');
+      expect(theraVisitDateWarning('V2', {})).toBeUndefined();
       expect(theraVisitDateWarning('V1', { baseline_date: '2024-01-31', visit_date: '2099-01-01' })).toContain(
         '22/02/2024'
       );
-      expect(theraVisitDateWarning('V1', { baseline_date: '2024-01-31', visit_date: '2099-01-01' })).toContain(
-        'fuera de este periodo'
+      expect(theraVisitDateWarning('V1', { baseline_date: '2024-01-31', visit_date: '2099-01-01' })).toBe(
+        'El periodo de esta visita debe estar entre 22/02/2024 y 07/03/2024.'
       );
       expect(theraVisitDateWarning('V0', {})).toBeUndefined();
     });

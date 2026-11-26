@@ -85,7 +85,7 @@
  import { jsx as jsx116, jsxs as jsxs40 } from "react/jsx-runtime";
  var isValidDateString = (s) => /^(\d{4})-((0[1-9])|(1[0-2]))-((0[1-9])|([12])[0-9]|3[01])$/.test(s);
 -var DateField = ({ disabled, error, label, name, readOnly, setValue, value }) => {
-+var DateField = ({ disabled, displayFormat, error, label, name, readOnly, setError, setValue, value }) => {
++var DateField = ({ description, disabled, displayFormat, error, label, name, readOnly, setError, setValue, value }) => {
 +  const dayFirst = displayFormat === "dd/MM/yyyy";
 +  const parseDisplayDate = (input) => {
 +    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(input);
@@ -173,7 +173,14 @@
              setIsDatePickerOpen(false);
            }
          }
-@@ -3493,9 +3547,8 @@
+@@ -3067,5 +3121,6 @@
+       ) })
+     ] }),
++    description && /* @__PURE__ */ jsx116("p", { className: "text-sm text-muted-foreground", children: description }),
+     /* @__PURE__ */ jsx116(FieldGroup.Error, { error })
+   ] });
+ };
+@@ -3493,9 +3548,8 @@
      }
    };
    return /* @__PURE__ */ jsxs48("div", { className: "flex flex-col gap-4", children: [

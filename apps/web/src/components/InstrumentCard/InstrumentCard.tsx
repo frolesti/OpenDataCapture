@@ -37,14 +37,15 @@ export const InstrumentCard = ({ instrument, isAdmin, onClick }: InstrumentCardP
       V3: '6 meses desde la fecha real de la primera visita (±28 días).',
       V4: '12 meses desde la fecha real de la primera visita (±45 días).'
     }[theraVisit];
+  const theraImprovementScales = (instrument.internal?.edition ?? 0) >= 11 ? 'PGI-I, CGI-I, ' : '';
   const theraFocus =
     theraVisit &&
     {
       V0: 'Consentimiento, selección, antecedentes, cuestionarios, exploración vaginal y vulvar y seguridad.',
       V1: 'Pauta completa; síntomas, función sexual, Cervantes, exploración vaginal y vulvar y seguridad.',
-      V2: 'Síntomas, función sexual, Cervantes, exploración vaginal y vulvar y seguridad.',
+      V2: `Síntomas, función sexual, Cervantes, ${theraImprovementScales}exploración vaginal y vulvar y seguridad.`,
       V3: 'Síntomas, impresión global de mejoría (PGI-I) y seguridad.',
-      V4: 'Síntomas, función sexual, Cervantes, exploración vaginal y vulvar y seguridad. Esta visita completa el estudio.'
+      V4: `Síntomas, función sexual, Cervantes, ${theraImprovementScales}exploración vaginal y vulvar y seguridad. Esta visita completa el estudio.`
     }[theraVisit];
   const orionDetails =
     instrument.internal?.name === 'ORION_PR_2026_SELECTION'

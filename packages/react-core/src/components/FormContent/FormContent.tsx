@@ -110,7 +110,7 @@ export const FormContent = ({
   return (
     <div
       ref={formRef}
-      className={`space-y-6 ${isThera ? '[&_[data-testid=radio-group]]:!flex-col [&_[data-testid=radio-group]]:!items-start [&_[data-testid=radio-group]]:!justify-start' : ''}`}
+      className={`space-y-6 ${isThera ? '[&_[data-testid=radio-group]]:!flex-col [&_[data-testid=radio-group]]:!items-start [&_[data-testid=radio-group]]:!justify-start' : ''} ${isThera && instrument.internal.edition >= 11 ? String.raw`[&_[data-field-group=visit\_date]>p]:!text-red-600` : ''}`}
     >
       <div className="flex gap-2">
         <Heading variant="h4">{title}</Heading>

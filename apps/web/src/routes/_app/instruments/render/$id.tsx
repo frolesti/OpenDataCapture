@@ -512,6 +512,20 @@ const RouteComponent = () => {
       theraPatients.map((record) => [String(record.data.patient_code), String(record.data.patient_code)])
     )
   );
+  const theraVisitReferencesJson = JSON.stringify(
+    Object.fromEntries(
+      [...new Set(theraRecords.map((record) => String(record.data.patient_code ?? '')))].map((code) => {
+        const context = theraPatientContext(theraRecords, code);
+        return [
+          code,
+          {
+            baseline_date: context.baseline?.data.visit_date,
+            first_visit_date: context.first?.data.visit_date
+          }
+        ];
+      })
+    )
+  );
   const theraAccessRedirected = useRef(false);
   const noOpenTheraVisit = Boolean(
     isThera &&
@@ -664,6 +678,7 @@ const RouteComponent = () => {
             : field;
         };
         const sections = Array.isArray(instrument.content) ? instrument.content : [{ fields: instrument.content }];
+        const theraVisitReferences = ${theraVisitReferencesJson};
         for (const section of sections) {
           if (!section.fields) continue;
           for (const name of ['CAP', 'site_hospital', 'centro_sanitario', 'centroAtencionPrimaria']) {
@@ -678,6 +693,16 @@ const RouteComponent = () => {
             if (section.fields.patient_code) section.fields.patient_code = {
               kind: 'string', variant: 'select', label: 'Código de paciente *',
               options: ${theraPatientOptionsJson}, disabled: ${Boolean(recordId)}
+            };
+          }
+          if (${Boolean(isThera && (instrumentInfo?.internal?.edition ?? 0) >= 11)} && section.fields.visit_date?.kind === 'dynamic') {
+            const dateField = section.fields.visit_date;
+            section.fields.visit_date = {
+              ...dateField,
+              render(data) {
+                const references = theraVisitReferences[String(data.patient_code ?? '').trim()] ?? {};
+                return dateField.render({ ...data, baseline_date: references.baseline_date, first_visit_date: references.first_visit_date });
+              }
             };
           }
         }
@@ -695,6 +720,8 @@ const RouteComponent = () => {
     theraVisit,
     recordId,
     theraPatientOptionsJson,
+    theraVisitReferencesJson,
+    instrumentInfo?.internal?.edition,
     flexibleThera
   ]);
 
@@ -1319,7 +1346,7 @@ const RouteComponent = () => {
           {t({ en: 'Codi de pacient desat', fr: 'Código de paciente guardado' })}: {submittedPatientCode}
         </p>
       ) : null}
-      {flexibleThera && theraVisit && theraVisit !== 'V0' ? (
+      {flexibleThera && (instrumentInfo?.internal?.edition ?? 0) < 11 && theraVisit && theraVisit !== 'V0' ? (
         <p className="mx-auto mb-4 max-w-3xl text-sm font-medium" role="status">
           {theraVisitDateWarning(theraVisit, {
             visit_date: theraEnteredVisitDate === undefined ? formInitialData?.visit_date : theraEnteredVisitDate,
@@ -1327,7 +1354,7 @@ const RouteComponent = () => {
             first_visit_date: theraContext.first?.data.visit_date
           })}
         </p>
-      ) : theraVisitWindowInfo ? (
+      ) : !flexibleThera && theraVisitWindowInfo ? (
         <p className="mx-auto mb-4 max-w-3xl text-sm font-medium">
           Ventana permitida: {formatTheraDate(theraVisitWindowInfo.min)} a {formatTheraDate(theraVisitWindowInfo.max)}{' '}
           (ambos incluidos).

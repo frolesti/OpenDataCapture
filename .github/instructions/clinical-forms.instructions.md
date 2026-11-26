@@ -90,8 +90,17 @@ applyTo: 'apps/playground/src/instruments/production-documents/**/*.ts,apps/play
   sense una decisio explicita. Les regles de sequencia, finestres bloquejants,
   selector de pacients i hospital assignat descrites a continuacio nomes
   s'apliquen a les edicions anteriors. Preservar-ne els esquemes originals.
-- A THERA edicio 10, ordenar els indexs vaginal i vulvar, EVA i intervencio,
-  abans dels altres questionaris. Les deficiencies nomes demanen data i
+- Revisio del 25/11/2026, des de THERA edicio 11: seguir l'ordre del CRF
+  18/09/2026, que substitueix l'ordre demanat el 20/11. EVA, FSFI-6,
+  Cervantes quan correspongui, PGI-I (V2/V3/V4), CGI-I (V2/V4), index vaginal,
+  index vulvar, intervencio (V0/V1) i seguretat. A V0, hospital despres dels
+  criteris; dins d'intervencio, pregunta de deficiencies despres de si s'han
+  fet injeccions i abans del nombre, localitzacio i volum.
+  Mostrar nomes "El periodo de esta visita debe estar entre ... y ..."
+  sota la data, en vermell, sense text que ofereixi enviar fora de termini.
+  Si no consta la referencia, no inventar un periode. Conservar l'enviament
+  flexible i no convertir l'avis en error de validacio.
+- Les deficiencies nomes demanen data i
   descripcio, sense duplicar-les en un camp separat. Als esdeveniments adversos,
   retirar problema del dispositiu i efecte greu/imprevist; conservar signes,
   accio/evolucio, causalitat, estat, detall de l'estat i resolucio condicional.

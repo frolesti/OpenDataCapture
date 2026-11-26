@@ -173,13 +173,8 @@ export function theraVisitDateWarning(visit: TheraVisit, data: { [key: string]: 
   if (visit === 'V0') return undefined;
   const reference = theraDateToISO(visit === 'V1' ? data.baseline_date : data.first_visit_date);
   const window = reference ? theraVisitWindow(visit, reference) : undefined;
-  if (!window) {
-    return 'No se puede calcular el periodo recomendado: no consta la fecha de la visita de referencia. Puede completar y enviar esta visita.';
-  }
-  const date = theraDateToISO(data.visit_date);
-  return `Periodo recomendado: ${formatTheraDate(window.min)} a ${formatTheraDate(window.max)} (ambos incluidos).${
-    date && (date < window.min || date > window.max) ? ' La fecha indicada queda fuera de este periodo.' : ''
-  } Puede completar y enviar esta visita fuera de plazo.`;
+  if (!window) return undefined;
+  return `El periodo de esta visita debe estar entre ${formatTheraDate(window.min)} y ${formatTheraDate(window.max)}.`;
 }
 
 export function theraVisitDateError(
@@ -489,14 +484,25 @@ const groups: Group[] = [
   {
     title: 'Datos de la visita',
     description:
-      'Fechas en formato DD/MM/AAAA. Las visitas pueden registrarse de forma independiente, aunque falten otras visitas, y fuera del periodo recomendado, incluidas fechas futuras. La identificación del investigador queda vinculada a la sesión autenticada.',
+      'Fechas en formato DD/MM/AAAA. La identificación del investigador queda vinculada a la sesión autenticada.',
     fields: {
       patient_code: {
         ...text('Código de paciente'),
         description: 'Introduzca el mismo código en todas las visitas de la paciente, aunque no conste la visita basal.'
       },
-      site_hospital: { kind: 'string', variant: 'select', label: 'Hospital *', options: {} },
-      visit_date: dateField('Fecha de visita')
+      ...(!baseline
+        ? { site_hospital: { kind: 'string' as const, variant: 'select' as const, label: 'Hospital *', options: {} } }
+        : {}),
+      visit_date: baseline
+        ? dateField('Fecha de visita')
+        : {
+            kind: 'dynamic',
+            deps: ['patient_code', 'baseline_date', ...(visit !== 'V1' ? ['first_visit_date'] : [])],
+            render: (data) => ({
+              ...dateField('Fecha de visita'),
+              description: theraVisitDateWarning(visit, data)
+            })
+          }
     }
   }
 ];
@@ -574,6 +580,14 @@ if (baseline) {
   });
   addGroup('Criterios de inclusión (todos deben ser SÍ)', inclusionFields);
   addGroup('Criterios de exclusión (todos deben ser NO)', exclusionFields);
+  addGroup('Hospital', {
+    site_hospital: {
+      kind: 'string',
+      variant: 'select',
+      label: '¿En qué hospital se visita el paciente? *',
+      options: {}
+    }
+  });
 }
 
 {
@@ -675,7 +689,7 @@ if (baseline) {
       'Por favor lea atentamente cada una de las preguntas que vienen a continuación. Este cuestionario le pide que responda según una escala del 1 al 5, donde 1 significa “totalmente en desacuerdo” y 5 “totalmente de acuerdo”, con opciones intermedias. Las preguntas se refieren a posibles síntomas o molestias en la zona genital (vulva y/o vagina) durante las últimas 4 semanas. Algunas preguntas (12 a 15) tratan sobre la actividad sexual (relaciones, caricias o masturbación) y solo debe responderlas si ha tenido actividad sexual. Le pedimos que responda con sinceridad y sin pensarlo demasiado, ya que no hay respuestas correctas o incorrectas. El cuestionario es confidencial. Es importante contestar todas las preguntas que correspondan, ya que si alguna queda en blanco, el cuestionario podría no ser válido.'
     );
   }
-  if (visit === 'V3') {
+  if (['V2', 'V3', 'V4'].includes(visit)) {
     const fields: Fields = {};
     const options = {
       no_evaluado: 'No evaluado',
@@ -693,6 +707,30 @@ if (baseline) {
       fields
     );
     addGroup('Mejoría global del paciente (PGI-I)', fields);
+  }
+  if (visit === 'V2' || visit === 'V4') {
+    const fields: Fields = {};
+    const options = {
+      no_evaluado: 'No evaluado',
+      mucho_mejor: 'Mucho mejor',
+      bastante_mejor: 'Bastante mejor',
+      ligeramente_mejor: 'Ligeramente mejor',
+      sin_cambios: 'Sin cambios',
+      ligeramente_peor: 'Ligeramente peor',
+      bastante_peor: 'Bastante peor',
+      mucho_peor: 'Mucho peor'
+    };
+    addClinical(
+      'cgi_i',
+      z.enum(Object.keys(options) as [string, ...string[]]),
+      radio('En comparación con su estado basal, ¿cuánto ha cambiado?', options),
+      fields
+    );
+    addGroup(
+      'Mejoría clínica (CGI-I, investigador)',
+      fields,
+      'Califique la mejoría global, independientemente de si, según su juicio clínico, se debe por completo al tratamiento farmacológico.'
+    );
   }
 }
 
@@ -932,6 +970,11 @@ if (hasDeviceQuestion) {
     ['injections_performed'],
     (data) => data.injections_performed === 'no'
   );
+  const deviceGroupIndex = groups.findIndex((group) => group.title === 'Deficiencias del dispositivo');
+  if (deviceGroupIndex >= 0) {
+    Object.assign(fields, groups[deviceGroupIndex]!.fields);
+    groups.splice(deviceGroupIndex, 1);
+  }
   const injected = (data: Values) => data.injections_performed === 'si';
   addClinical(
     'injection_count',
@@ -982,19 +1025,20 @@ const sectionOrder = [
   'Consentimiento informado',
   'Criterios de inclusión (todos deben ser SÍ)',
   'Criterios de exclusión (todos deben ser NO)',
+  'Hospital',
   'Datos sociodemográficos',
   'Datos gineco-obstétricos',
   'Antecedentes oncológicos',
   'Síndrome genitourinario de la menopausia',
   'Actividad sexual actual',
-  'Índice de salud vaginal (investigador)',
-  'Índice de salud vulvar (investigador)',
   'Escala visual análoga para síndrome genitourinario',
-  'Datos sobre la intervención',
   'Función sexual femenina (FSFI-6)',
   'Calidad de vida (Escala Cervantes-SGM)',
   'Mejoría global del paciente (PGI-I)',
-  'Deficiencias del dispositivo',
+  'Mejoría clínica (CGI-I, investigador)',
+  'Índice de salud vaginal (investigador)',
+  'Índice de salud vulvar (investigador)',
+  'Datos sobre la intervención',
   'Acontecimientos adversos graves'
 ];
 groups.sort((a, b) => sectionOrder.indexOf(a.title ?? '') - sectionOrder.indexOf(b.title ?? ''));
@@ -1172,7 +1216,7 @@ for (const group of groups) {
 export default defineInstrument({
   kind: 'FORM',
   language: 'en',
-  internal: { name: THERA_NAMES[visit], edition: 10 },
+  internal: { name: THERA_NAMES[visit], edition: 11 },
   tags: ['THERA-SGM-2026', 'CRF', visit],
   clientDetails: {
     estimatedDuration: { V0: 40, V1: 25, V2: 25, V3: 10, V4: 25 }[visit],

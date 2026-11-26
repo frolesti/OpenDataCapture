@@ -167,13 +167,8 @@ export function theraVisitDateWarning(visit: TheraVisit, data: { [key: string]: 
   if (visit === 'V0') return undefined;
   const reference = theraDateToISO(visit === 'V1' ? data.baseline_date : data.first_visit_date);
   const window = reference ? theraVisitWindow(visit, reference) : undefined;
-  if (!window) {
-    return 'No se puede calcular el periodo recomendado: no consta la fecha de la visita de referencia. Puede completar y enviar esta visita.';
-  }
-  const date = theraDateToISO(data.visit_date);
-  return `Periodo recomendado: ${formatTheraDate(window.min)} a ${formatTheraDate(window.max)} (ambos incluidos).${
-    date && (date < window.min || date > window.max) ? ' La fecha indicada queda fuera de este periodo.' : ''
-  } Puede completar y enviar esta visita fuera de plazo.`;
+  if (!window) return undefined;
+  return `El periodo de esta visita debe estar entre ${formatTheraDate(window.min)} y ${formatTheraDate(window.max)}.`;
 }
 
 export function theraVisitDateError(

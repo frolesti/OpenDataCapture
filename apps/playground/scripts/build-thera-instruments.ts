@@ -163,7 +163,7 @@ for (const visit of ['v0', 'v1', 'v2', 'v3', 'v4']) {
     form.details.authors?.includes('Laura Baquedano Mainar') === true,
     `${visit}: details identify the coordinating investigator`
   );
-  verify(form.internal.edition === 10, `${visit}: edition succeeds published edition 9`);
+  verify(form.internal.edition === 11, `${visit}: edition succeeds published edition 10`);
   const data = fixture(form, visit);
   const groups = Array.isArray(form.content) ? form.content : [{ fields: form.content }];
   const titles = groups.map((group) => group.title);
@@ -190,13 +190,20 @@ for (const visit of ['v0', 'v1', 'v2', 'v3', 'v4']) {
         titles.indexOf('Índice de salud vaginal (investigador)') + 1,
       `${visit}: vaginal and vulvar indices are adjacent`
     );
-  if (visit !== 'v3') {
-    verify(
-      titles.indexOf('Escala visual análoga para síndrome genitourinario') >
-        titles.indexOf('Índice de salud vulvar (investigador)'),
-      `${visit}: EVA follows the vaginal and vulvar indices`
-    );
-  }
+  const assessmentTitles = [
+    'Escala visual análoga para síndrome genitourinario',
+    ...(visit !== 'v3' ? ['Función sexual femenina (FSFI-6)'] : []),
+    ...(['v0', 'v2', 'v4'].includes(visit) ? ['Calidad de vida (Escala Cervantes-SGM)'] : []),
+    ...(['v2', 'v3', 'v4'].includes(visit) ? ['Mejoría global del paciente (PGI-I)'] : []),
+    ...(['v2', 'v4'].includes(visit) ? ['Mejoría clínica (CGI-I, investigador)'] : []),
+    ...(visit !== 'v3' ? ['Índice de salud vaginal (investigador)', 'Índice de salud vulvar (investigador)'] : []),
+    ...(['v0', 'v1'].includes(visit) ? ['Datos sobre la intervención'] : []),
+    'Acontecimientos adversos graves'
+  ];
+  verify(
+    JSON.stringify(titles.filter((title) => assessmentTitles.includes(title!))) === JSON.stringify(assessmentTitles),
+    `${visit}: all assessments follow the September 18 CRF order`
+  );
   if (['v0', 'v2', 'v4'].includes(visit)) {
     const fields = Object.keys(
       groups.find((group) => group.title === 'Calidad de vida (Escala Cervantes-SGM)')!.fields
@@ -208,9 +215,14 @@ for (const visit of ['v0', 'v1', 'v2', 'v3', 'v4']) {
   }
   if (visit === 'v0' || visit === 'v1') {
     verify(
-      titles.indexOf('Datos sobre la intervención') ===
-        titles.indexOf('Escala visual análoga para síndrome genitourinario') + 1,
-      `${visit}: intervention follows the indices and EVA before the other questionnaires`
+      titles.indexOf('Datos sobre la intervención') === titles.indexOf('Índice de salud vulvar (investigador)') + 1,
+      `${visit}: intervention follows the vulvar index`
+    );
+    const interventionKeys = Object.keys(groups.find((group) => group.title === 'Datos sobre la intervención')!.fields);
+    verify(
+      interventionKeys.indexOf('device_deficiency') > interventionKeys.indexOf('injections_performed') &&
+        interventionKeys.indexOf('device_deficiency') < interventionKeys.indexOf('injection_count'),
+      `${visit}: device deficiency follows injections performed and precedes the injection count`
     );
     verify(entry.includes('data:image/png;base64,'), `${visit}: standalone contains the numbered injection diagram`);
     const injected = {
@@ -246,6 +258,33 @@ for (const visit of ['v0', 'v1', 'v2', 'v3', 'v4']) {
       )
     )
   );
+  for (const [key, included] of [
+    ['pgi_i', ['v2', 'v3', 'v4'].includes(visit)],
+    ['cgi_i', ['v2', 'v4'].includes(visit)]
+  ] as const) {
+    verify(Boolean(renderedFields[key]) === included, `${visit}: ${key} follows the CRF visit schedule`);
+    if (included) {
+      verify(
+        !(await form.validationSchema.safeParseAsync({ ...data, [key]: undefined })).success,
+        `${visit}: missing ${key} must be answered`
+      );
+      verify(
+        (await form.validationSchema.safeParseAsync({ ...data, [key]: 'no_evaluado' })).success,
+        `${visit}: ${key} explicitly supports not evaluated`
+      );
+      verify(
+        !(await form.validationSchema.safeParseAsync({ ...data, [key]: 'unknown' })).success,
+        `${visit}: invalid ${key} rejected`
+      );
+    }
+  }
+  if (visit !== 'v0') {
+    verify(
+      renderedFields.visit_date?.description?.startsWith('El periodo de esta visita debe estar entre ') &&
+        !renderedFields.visit_date.description.includes('Puede'),
+      `${visit}: visit period appears in the date field without an out-of-window invitation`
+    );
+  }
   for (const [key, field] of Object.entries(renderedFields)) {
     if (field?.kind === 'set') {
       verify(field.variant === 'listbox', `${visit}: ${key} presents visible multiple-choice checkboxes`);
@@ -423,7 +462,7 @@ for (const visit of ['v0', 'v1', 'v2', 'v3', 'v4']) {
         !(await form.validationSchema.safeParseAsync({ ...deviceOnly, device_deficiency_records: [] })).success,
         `${visit}: a declared device deficiency requires its own records`
       );
-      const deficiencyField = groups.find((group) => group.title === 'Deficiencias del dispositivo')!.fields
+      const deficiencyField = groups.find((group) => group.title === 'Datos sobre la intervención')!.fields
         .device_deficiency_records;
       assert(deficiencyField?.kind === 'dynamic');
       const deficiency = deficiencyField.render(deviceOnly);

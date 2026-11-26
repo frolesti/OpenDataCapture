@@ -214,7 +214,7 @@ describe('THERA patient identity and persisted visit anchors', () => {
     mocks.records = [];
     renderForm();
     expect(screen.getByTestId('renderer')).toBeDefined();
-    expect(screen.getByRole('status').textContent).toContain('no consta la fecha');
+    expect(screen.queryByRole('status')?.textContent).toBe('');
     act(() => mocks.stepChange?.(1));
     const mounts = mocks.rendererMounts;
     for (const patient_code of ['p', 'pa', 'patient']) {
@@ -236,14 +236,42 @@ describe('THERA patient identity and persisted visit anchors', () => {
     renderForm();
     const mounts = mocks.rendererMounts;
     act(() => mocks.change?.({ patient_code: 'TH-01-01', visit_date: '2099-01-01' }));
-    expect(screen.getByRole('status').textContent).toContain('22/02/2024 a 07/03/2024');
-    expect(screen.getByRole('status').textContent).toContain('fuera de este periodo');
+    expect(screen.getByRole('status').textContent).toContain('22/02/2024 y 07/03/2024');
+    expect(screen.getByRole('status').textContent).not.toContain('fuera de este periodo');
     act(() => mocks.change?.({ patient_code: 'TH-01-01', visit_date: '2024-02-29' }));
     expect(screen.getByRole('status').textContent).not.toContain('fuera de este periodo');
     act(() => mocks.change?.({ patient_code: 'TH-01-01', visit_date: '' }));
     expect(screen.getByRole('status').textContent).not.toContain('fuera de este periodo');
     act(() => mocks.change?.({ patient_code: 'another-patient', visit_date: '2024-02-29' }));
-    expect(screen.getByRole('status').textContent).toContain('no consta la fecha');
+    expect(screen.queryByRole('status')?.textContent).toBe('');
+    expect(mocks.rendererMounts).toBe(mounts);
+  });
+
+  it('puts edition-11 saved reference dates into the date-field notice without changing or remounting answers', async () => {
+    prepareThera('V2');
+    mocks.bundle.internal.edition = 11;
+    mocks.records.push({
+      id: 'first-record',
+      instrumentId: 'first',
+      data: { patient_code: 'TH-01-01', visit_date: '2024-02-29' }
+    });
+    mocks.bundle.bundle = `Promise.resolve({
+      content: [{ fields: {
+        visit_date: { kind: 'dynamic', deps: ['patient_code'], render(data) {
+          return { kind: 'date', description: data.first_visit_date, label: 'Fecha' };
+        } }
+      } }]
+    })`;
+    renderForm();
+    const form = await (runInNewContext(mocks.renderedBundle) as Promise<{
+      content: { fields: { visit_date: { render: (data: Record<string, unknown>) => { description?: string } } } }[];
+    }>);
+    const field = form.content[0]!.fields.visit_date;
+    expect(field.render({ patient_code: 'TH-01-01', first_visit_date: 'forged' }).description).toBe('2024-02-29');
+    expect(field.render({ patient_code: 'missing', first_visit_date: 'forged' }).description).toBeUndefined();
+    expect(screen.queryByRole('status')).toBeNull();
+    const mounts = mocks.rendererMounts;
+    act(() => mocks.change?.({ patient_code: 'TH-01-01', eva_dryness: 6 }));
     expect(mocks.rendererMounts).toBe(mounts);
   });
 

@@ -99,6 +99,54 @@ function renderBaseline(overrides: { [key: string]: unknown } = {}) {
 }
 
 describe('THERA real libui controls', () => {
+  it('shows only the red period beneath the visit date and does not treat an out-of-window date as an error', async () => {
+    const followup = definitions.createTheraInstrument!('V1');
+    render(
+      <FormContent
+        revalidateOnChange
+        initialValues={{ patient_code: 'patient', baseline_date: '2024-01-31', visit_date: '2099-01-01' }}
+        instrument={followup}
+        onSubmit={vi.fn()}
+      />
+    );
+    const input = screen.getByLabelText<HTMLInputElement>('Fecha de visita *');
+    const group = input.closest('[data-field-group]')!;
+    const notice = within(group as HTMLElement).getByText(
+      'El periodo de esta visita debe estar entre 22/02/2024 y 07/03/2024.'
+    );
+    expect(input.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(notice.closest('[class*="text-red-600"]')).not.toBeNull();
+    expect(screen.queryByText(/Puede completar y enviar|Periodo recomendado/)).toBeNull();
+    expect(within(group as HTMLElement).queryByTestId('error-message-text')).toBeNull();
+    fireEvent.change(input, { target: { value: '29/02/2024' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(input.value).toBe('29/02/2024'));
+    expect(
+      within(group as HTMLElement).getByText('El periodo de esta visita debe estar entre 22/02/2024 y 07/03/2024.')
+    ).toBeDefined();
+  });
+
+  it.each(['V2', 'V4'] as const)('renders distinct patient PGI-I and investigator CGI-I answers in %s', (visit) => {
+    const followup = definitions.createTheraInstrument!(visit);
+    render(
+      <FormContent
+        instrument={followup}
+        initialValues={{ patient_code: 'patient', visit_date: '2099-01-01' }}
+        onSubmit={vi.fn()}
+      />
+    );
+    const patient = screen
+      .getByText('¿Cómo se ha sentido en general desde que empezó el tratamiento? *')
+      .closest('[data-field-group]')!;
+    const clinician = screen
+      .getByText('En comparación con su estado basal, ¿cuánto ha cambiado? *')
+      .closest('[data-field-group]')!;
+    expect(within(patient as HTMLElement).getAllByRole('radio')).toHaveLength(7);
+    expect(within(clinician as HTMLElement).getAllByRole('radio')).toHaveLength(8);
+    expect(patient.compareDocumentPosition(clinician) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(clinician as HTMLElement).getByRole('radio', { name: 'Ligeramente mejor' })).toBeDefined();
+  });
+
   it('stays in content when the patient change remounts the renderer', () => {
     const target = { id: 'thera', bundle: 'test bundle' };
     const { rerender } = render(
