@@ -165,12 +165,13 @@ export class SupportService {
         <body>
             <div class="card">
             <div
-                style="display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 16px"
+                style="text-align: left; margin-bottom: 16px"
             >
                 <img
                 src="cid:logo-alta"
                 alt="ALTA medical services"
-                style="display: block; margin: 0 auto; max-width: 160px; height: auto"
+                width="64"
+                style="display: block; margin: 0; max-width: 100%; height: auto"
                 />
             </div>
             <div class="greeting">Hola ${user.firstName},</div>
