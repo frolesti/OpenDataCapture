@@ -175,6 +175,23 @@ applyTo: 'apps/playground/src/instruments/production-documents/**/*.ts,apps/play
 - Exportar els resultats tabulars amb les variables en columnes i una fila
   per registre. No confondre un resum vertical de variable/valor amb una base
   de dades exportable. Conservar les dades, l'escapat CSV i els valors compostos.
+- Als PDF de respostes OMEGA, ORION i THERA, superposar les respostes al CRF original aprovat.
+  Repetir les inicials i el nom d'usuari de l'autor a tots els blocs de firma.
+  La firma es exactament el camp INVESTIGADOR del DataHub:
+  `removeSubjectIdScope(record.subjectId)`. No usar l'usuari que descarrega ni
+  exigir que els registres antics conservin un autor de sessio o un compte actiu.
+  Conservar les inicials desades; si falten, obtenir-les del nom i cognoms verificats.
+  Afegir annexos llegibles per a respostes que no caben o no tenen camp al model;
+  no retallar-les ni reinterpretar-les. La firma textual no es una firma digital certificada.
+  Agrupar nomes registres autoritzats del mateix estudi, grup, investigador i codi
+  de pacient, incloses les edicions historiques. A ORION i THERA, completar un
+  quadern original amb les visites desades, en ordre de protocol. No firmar visites
+  absents ni deduir criteris individuals dels resultats agregats. Conservar les
+  submissions repetides en quaderns addicionals i els camps sense equivalent en
+  annexos. Els blocs condicionals sense resposta continuen buits.
+  Usar ORION del 19/06/2026 i THERA del 18/09/2026; no tornar al THERA antic de
+  juliol. Incloure els originals, les coordenades extretes i la font als assets
+  publics de l'API, disponibles tambe a la imatge de produccio.
 - A THERA, usar capcaleres identiques a taula, CSV i Excel: `v0_nom_del_camp`,
   `v1_nom_del_camp`, etc., amb barres baixes. No traduir-les a "Visita basal".
   No reanomenar per aixo els camps persistits.

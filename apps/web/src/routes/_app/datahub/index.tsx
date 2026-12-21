@@ -19,6 +19,7 @@ import { ClipboardList, Edit, Trash2 } from 'lucide-react';
 import { unparse } from 'papaparse';
 
 import { PageHeader } from '@/components/PageHeader';
+import { DownloadRecordPdfButton } from '@/components/DownloadRecordPdfButton';
 import { SelectInstrument } from '@/components/SelectInstrument';
 import { StudyVisitActions } from '@/components/StudyVisitActions';
 import { useDeleteInstrumentRecordMutation } from '@/hooks/useDeleteInstrumentRecordMutation';
@@ -203,10 +204,10 @@ const RouteComponent = () => {
           </div>
         )}
       </PageHeader>
-      <div className="flex grow flex-col">
-        <div className="mb-3 flex flex-col justify-between gap-3 lg:flex-row">
+      <div className="flex min-w-0 max-w-full grow flex-col">
+        <div className="mb-3 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
           <SearchBar
-            className="[&>input]:text-foreground [&>input]:placeholder-muted-foreground grow"
+            className="[&>input]:text-foreground [&>input]:placeholder-muted-foreground min-w-0 [&>input]:min-w-0"
             data-testid="datahub-subject-search-bar"
             id="subject-search-bar"
             placeholder={t({
@@ -217,24 +218,10 @@ const RouteComponent = () => {
             onValueChange={setSearchTerm}
           />
           <React.Fragment>
-            <div className="min-w-60">
+            <div className="min-w-0 [&_button>span]:truncate [&_button]:w-full [&_button]:min-w-0">
               <SelectInstrument options={instrumentOptions} value={instrumentId} onSelect={setInstrumentId} />
             </div>
-            <div className="flex min-w-60 gap-2 lg:shrink">
-              {instrumentId && (
-                <Select value={String(entriesPerPage)} onValueChange={(value) => setEntriesPerPage(Number(value))}>
-                  <SelectTrigger className="min-w-32">
-                    <span>Número de filas</span>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[15, 25, 50, 100].map((value) => (
-                      <SelectItem key={value} value={String(value)}>
-                        {value}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+            <React.Fragment>
               {instrumentId ? (
                 <React.Fragment>
                   {(() => {
@@ -302,7 +289,7 @@ const RouteComponent = () => {
                             value={filters[key] ?? 'ALL'}
                             onValueChange={(val) => setFilter(key, val === 'ALL' ? null : val)}
                           >
-                            <SelectTrigger className="min-w-32">
+                            <SelectTrigger className="w-full min-w-0 [&>span]:truncate">
                               <Select.Value placeholder={label} />
                             </SelectTrigger>
                             <SelectContent>
@@ -343,7 +330,7 @@ const RouteComponent = () => {
                     disabled={!instrumentId}
                     options={['CSV', 'Excel']}
                     title={t('core.download')}
-                    triggerClassName="min-w-32"
+                    triggerClassName="w-full min-w-0"
                     onSelection={dl}
                   />
                 </React.Fragment>
@@ -359,12 +346,13 @@ const RouteComponent = () => {
                   />
                 )
               )}
-            </div>
+            </React.Fragment>
           </React.Fragment>
         </div>
         {instrumentId ? (
           <ClientTable
             noWrap
+            className="w-full min-w-0 max-w-full [&>div:first-child]:min-w-0 [&>div:first-child]:max-w-full"
             columns={[
               {
                 field: '__id__',
@@ -420,6 +408,10 @@ const RouteComponent = () => {
 
                   return (
                     <div className="flex items-center gap-1">
+                      {(instrument?.internal?.name === 'OMEGA_FF_AP_2025' ||
+                        instrument?.internal?.name === 'ESTUDI_OSTEOPOROSIS') && (
+                        <DownloadRecordPdfButton recordId={id} />
+                      )}
                       <Button
                         aria-label="Editar registro"
                         disabled={isAdminUser || !canEditRecord}
@@ -493,6 +485,22 @@ const RouteComponent = () => {
             data={visibleRecords}
             data-testid="instrument-table"
             entriesPerPage={entriesPerPage}
+            paginationContent={
+              <label className="flex shrink-0 items-center gap-2 text-sm">
+                Número de filas
+                <select
+                  className="bg-background text-foreground rounded-md border px-2 py-2"
+                  value={entriesPerPage}
+                  onChange={(event) => setEntriesPerPage(Number(event.target.value))}
+                >
+                  {[15, 25, 50, 100].map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            }
           />
         ) : (
           <div className="flex grow flex-col items-center justify-center gap-2 text-slate-500">

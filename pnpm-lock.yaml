@@ -100,7 +100,7 @@ overrides:
 
 patchedDependencies:
   '@douglasneuroinformatics/libui@4.8.1':
-    hash: 8c7a14db54395e483ea3532900d4d635de98809eb0fa977b841b08b4ca1a61f7
+    hash: e52d13919f80dbe0f32c0faee2baa567f744ab9cc61319558ae35d55342194ef
     path: patches/@douglasneuroinformatics__libui.patch
 
 importers:
@@ -212,6 +212,12 @@ importers:
 
   apps/api:
     dependencies:
+      pdf-lib:
+        specifier: ^1.17.1
+        version: 1.17.1
+      '@pdf-lib/fontkit':
+        specifier: ^1.1.1
+        version: 1.1.1
       '@douglasneuroinformatics/libcrypto':
         specifier: 'catalog:'
         version: 0.0.4
@@ -326,7 +332,7 @@ importers:
         version: 0.0.4
       '@douglasneuroinformatics/libui':
         specifier: 'catalog:'
-        version: 4.8.1(patch_hash=8c7a14db54395e483ea3532900d4d635de98809eb0fa977b841b08b4ca1a61f7)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@vendor+react-dom@19.x)(react@vendor+react@19.x)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@vendor+react@19.x))(zod@vendor+zod@3.x)
+        version: 4.8.1(patch_hash=e52d13919f80dbe0f32c0faee2baa567f744ab9cc61319558ae35d55342194ef)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@vendor+react-dom@19.x)(react@vendor+react@19.x)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@vendor+react@19.x))(zod@vendor+zod@3.x)
       '@opendatacapture/react-core':
         specifier: workspace:*
         version: link:../../packages/react-core
@@ -423,7 +429,7 @@ importers:
     dependencies:
       '@douglasneuroinformatics/libui':
         specifier: 'catalog:'
-        version: 4.8.1(patch_hash=8c7a14db54395e483ea3532900d4d635de98809eb0fa977b841b08b4ca1a61f7)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@19.1.0))(zod@3.25.76)
+        version: 4.8.1(patch_hash=e52d13919f80dbe0f32c0faee2baa567f744ab9cc61319558ae35d55342194ef)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@19.1.0))(zod@3.25.76)
       '@opendatacapture/licenses':
         specifier: workspace:*
         version: link:../../packages/licenses
@@ -499,7 +505,7 @@ importers:
         version: 3.1.0(neverthrow@8.2.0)(zod@vendor+zod@3.x)
       '@douglasneuroinformatics/libui':
         specifier: 'catalog:'
-        version: 4.8.1(patch_hash=8c7a14db54395e483ea3532900d4d635de98809eb0fa977b841b08b4ca1a61f7)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@vendor+react-dom@19.x)(react@vendor+react@19.x)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@vendor+react@19.x))(zod@vendor+zod@3.x)
+        version: 4.8.1(patch_hash=e52d13919f80dbe0f32c0faee2baa567f744ab9cc61319558ae35d55342194ef)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@vendor+react-dom@19.x)(react@vendor+react@19.x)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@vendor+react@19.x))(zod@vendor+zod@3.x)
       '@monaco-editor/react':
         specifier: ^4.7.0
         version: 4.7.0(monaco-editor@0.52.2)(react-dom@vendor+react-dom@19.x)(react@vendor+react@19.x)
@@ -608,7 +614,7 @@ importers:
         version: 0.0.3(typescript@5.6.3)
       '@douglasneuroinformatics/libui':
         specifier: 'catalog:'
-        version: 4.8.1(patch_hash=8c7a14db54395e483ea3532900d4d635de98809eb0fa977b841b08b4ca1a61f7)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@vendor+react-dom@19.x)(react@vendor+react@19.x)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@vendor+react@19.x))(zod@vendor+zod@3.x)
+        version: 4.8.1(patch_hash=e52d13919f80dbe0f32c0faee2baa567f744ab9cc61319558ae35d55342194ef)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@vendor+react-dom@19.x)(react@vendor+react@19.x)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@vendor+react@19.x))(zod@vendor+zod@3.x)
       '@heroicons/react':
         specifier: ^2.2.0
         version: 2.2.0(react@vendor+react@19.x)
@@ -877,7 +883,7 @@ importers:
         version: 3.1.0(neverthrow@8.2.0)(zod@vendor+zod@3.x)
       '@douglasneuroinformatics/libui':
         specifier: 'catalog:'
-        version: 4.8.1(patch_hash=8c7a14db54395e483ea3532900d4d635de98809eb0fa977b841b08b4ca1a61f7)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@vendor+react-dom@19.x)(react@vendor+react@19.x)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@vendor+react@19.x))(zod@vendor+zod@3.x)
+        version: 4.8.1(patch_hash=e52d13919f80dbe0f32c0faee2baa567f744ab9cc61319558ae35d55342194ef)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@vendor+react-dom@19.x)(react@vendor+react@19.x)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@vendor+react@19.x))(zod@vendor+zod@3.x)
       '@opendatacapture/instrument-interpreter':
         specifier: workspace:*
         version: link:../instrument-interpreter
@@ -1032,7 +1038,7 @@ importers:
     devDependencies:
       '@douglasneuroinformatics/libui':
         specifier: 'catalog:'
-        version: 4.8.1(patch_hash=8c7a14db54395e483ea3532900d4d635de98809eb0fa977b841b08b4ca1a61f7)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@vendor+react-dom@19.x)(react@vendor+react@19.x)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@vendor+react@19.x))(zod@vendor+zod@3.x)
+        version: 4.8.1(patch_hash=e52d13919f80dbe0f32c0faee2baa567f744ab9cc61319558ae35d55342194ef)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@vendor+react-dom@19.x)(react@vendor+react@19.x)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@vendor+react@19.x))(zod@vendor+zod@3.x)
       '@opendatacapture/instrument-bundler':
         specifier: 'workspace:'
         version: link:../instrument-bundler
@@ -1251,7 +1257,7 @@ importers:
     devDependencies:
       '@douglasneuroinformatics/libui':
         specifier: 'catalog:'
-        version: 4.8.1(patch_hash=8c7a14db54395e483ea3532900d4d635de98809eb0fa977b841b08b4ca1a61f7)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@19.1.0))(zod@vendor+zod@3.x)
+        version: 4.8.1(patch_hash=e52d13919f80dbe0f32c0faee2baa567f744ab9cc61319558ae35d55342194ef)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@19.1.0))(zod@vendor+zod@3.x)
       '@opendatacapture/instrument-stubs':
         specifier: workspace:*
         version: link:../packages/instrument-stubs
@@ -13446,6 +13452,22 @@ packages:
     resolution:
       { integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A== }
 
+  '@pdf-lib/fontkit@1.1.1':
+    resolution:
+      integrity: sha512-KjMd7grNapIWS/Dm0gvfHEilSyAmeLvrEGVcqLGi0VYebuqqzTbgF29efCx7tvx+IEbG3zQciRSWl3GkUSvjZg==
+  '@pdf-lib/standard-fonts@1.0.0':
+    resolution:
+      integrity: sha512-hU30BK9IUN/su0Mn9VdlVKsWBS6GyhVfqjwl1FjZN4TxP6cCw0jP2w7V3Hf5uX7M0AZJ16vey9yE0ny7Sa59ZA==
+  '@pdf-lib/upng@1.0.1':
+    resolution:
+      integrity: sha512-dQK2FUMQtowVP00mtIksrlZhdFXQZPC+taih1q4CvPZ5vqdxR/LKBaFg0oAfzd1GlHZXXSPdQfzQnt+ViGvEIQ==
+  pdf-lib@1.17.1:
+    resolution:
+      integrity: sha512-V/mpyJAoTsN4cnP31vc0wfNA1+p20evqqnap0KLoRUN0Yk/p3wN52DOEsL4oBFcLdb76hlpKPtzJIgo67j/XLw==
+  tslib@1.14.1:
+    resolution:
+      integrity: sha512-Xni35NKzjgMrwevysHTCArtLDpPvye8zV/0E4EyYn43P7/7qvQwPh9BGkHewbMulVntbigmcT7rdX3BNo9wRJg==
+
 snapshots:
   '@adobe/css-tools@4.4.3': {}
 
@@ -14456,7 +14478,7 @@ snapshots:
     dependencies:
       type-fest: 4.41.0
 
-  '@douglasneuroinformatics/libui@4.8.1(patch_hash=8c7a14db54395e483ea3532900d4d635de98809eb0fa977b841b08b4ca1a61f7)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@19.1.0))(zod@3.25.76)':
+  '@douglasneuroinformatics/libui@4.8.1(patch_hash=e52d13919f80dbe0f32c0faee2baa567f744ab9cc61319558ae35d55342194ef)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@19.1.0))(zod@3.25.76)':
     dependencies:
       '@douglasneuroinformatics/libjs': 3.1.0(neverthrow@8.2.0)(zod@3.25.76)
       '@douglasneuroinformatics/libui-form-types': 0.11.0
@@ -14511,7 +14533,7 @@ snapshots:
       - neverthrow
       - use-sync-external-store
 
-  '@douglasneuroinformatics/libui@4.8.1(patch_hash=8c7a14db54395e483ea3532900d4d635de98809eb0fa977b841b08b4ca1a61f7)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@19.1.0))(zod@vendor+zod@3.x)':
+  '@douglasneuroinformatics/libui@4.8.1(patch_hash=e52d13919f80dbe0f32c0faee2baa567f744ab9cc61319558ae35d55342194ef)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@19.1.0))(zod@vendor+zod@3.x)':
     dependencies:
       '@douglasneuroinformatics/libjs': 3.1.0(neverthrow@8.2.0)(zod@vendor+zod@3.x)
       '@douglasneuroinformatics/libui-form-types': 0.11.0
@@ -14566,7 +14588,7 @@ snapshots:
       - neverthrow
       - use-sync-external-store
 
-  '@douglasneuroinformatics/libui@4.8.1(patch_hash=8c7a14db54395e483ea3532900d4d635de98809eb0fa977b841b08b4ca1a61f7)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@vendor+react-dom@19.x)(react@vendor+react@19.x)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@vendor+react@19.x))(zod@vendor+zod@3.x)':
+  '@douglasneuroinformatics/libui@4.8.1(patch_hash=e52d13919f80dbe0f32c0faee2baa567f744ab9cc61319558ae35d55342194ef)(immer@10.1.1)(neverthrow@8.2.0)(react-dom@vendor+react-dom@19.x)(react@vendor+react@19.x)(tailwindcss@4.1.11)(use-sync-external-store@1.5.0(react@vendor+react@19.x))(zod@vendor+zod@3.x)':
     dependencies:
       '@douglasneuroinformatics/libjs': 3.1.0(neverthrow@8.2.0)(zod@vendor+zod@3.x)
       '@douglasneuroinformatics/libui-form-types': 0.11.0
@@ -25480,3 +25502,20 @@ snapshots:
       use-sync-external-store: 1.5.0(react@vendor+react@19.x)
 
   zwitch@2.0.4: {}
+
+  '@pdf-lib/fontkit@1.1.1':
+    dependencies:
+      pako: 1.0.11
+  '@pdf-lib/standard-fonts@1.0.0':
+    dependencies:
+      pako: 1.0.11
+  '@pdf-lib/upng@1.0.1':
+    dependencies:
+      pako: 1.0.11
+  pdf-lib@1.17.1:
+    dependencies:
+      '@pdf-lib/standard-fonts': 1.0.0
+      '@pdf-lib/upng': 1.0.1
+      pako: 1.0.11
+      tslib: 1.14.1
+  tslib@1.14.1: {}

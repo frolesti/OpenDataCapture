@@ -1,5 +1,51 @@
 --- a/dist/components.js
 +++ b/dist/components.js
+@@ -987,19 +987,21 @@
+   lastEntry,
+   pageCount,
++  paginationContent,
+   setCurrentPage,
+   totalEntries
+ }) => {
+   const { t } = useTranslation("libui");
+-  return /* @__PURE__ */ jsxs12("div", { className: "flex items-center justify-between py-3", children: [
++  return /* @__PURE__ */ jsxs12("div", { className: paginationContent ? "flex flex-wrap items-center justify-between gap-3 py-3" : "flex items-center justify-between py-3", children: [
++    paginationContent,
+     /* @__PURE__ */ jsx49("div", { className: "hidden sm:block", children: /* @__PURE__ */ jsx49(
+       "p",
+       {
+         className: "text-sm font-medium text-muted-foreground",
+         "data-testid": "page-numbers",
+         children: `${firstEntry} - ${lastEntry} / ${totalEntries}`
+       }
+     ) }),
+-    /* @__PURE__ */ jsxs12("div", { className: "flex flex-1 justify-between gap-3 sm:justify-end", children: [
++    /* @__PURE__ */ jsxs12("div", { className: paginationContent ? "flex flex-1 flex-wrap justify-end gap-3" : "flex flex-1 justify-between gap-3 sm:justify-end", children: [
+       /* @__PURE__ */ jsx49(
+         Button,
+         {
+@@ -1080,10 +1082,12 @@
+   minRows,
+   noWrap,
+   onEntryClick,
++  paginationContent,
+   ...props
+ }) => {
+-  const [currentPage, setCurrentPage] = useState(1);
++  const [requestedPage, setCurrentPage] = useState(1);
+   const pageCount = Math.max(Math.ceil(data.length / entriesPerPage), 1);
++  const currentPage = Math.min(requestedPage, pageCount);
+   const firstEntry = data.length === 0 ? 0 : (currentPage - 1) * entriesPerPage + 1;
+   const lastEntry = Math.min(firstEntry + entriesPerPage - 1, data.length);
+   const currentEntries = data.slice(firstEntry - 1, lastEntry);
+@@ -1157,6 +1161,7 @@
+         firstEntry,
+         lastEntry,
+         pageCount,
++        paginationContent,
+         setCurrentPage,
+         totalEntries: data.length
+       }
 @@ -1889,8 +1889,9 @@
  import { jsx as jsx75, jsxs as jsxs22 } from "react/jsx-runtime";
  var CALENDAR_ANIMATION_DURATION = 0.2;
@@ -271,3 +317,19 @@
        onSubmit: (event) => void handleSubmit(event),
        ...props,
        children: [
+--- a/dist/components.d.ts
++++ b/dist/components.d.ts
+@@ -804,9 +804,11 @@
+     minRows?: number;
+     noWrap?: boolean;
+     onEntryClick?: (entry: T) => void;
++    /** Optional controls rendered alongside the page range and navigation. */
++    paginationContent?: React$1.ReactNode;
+ };
+-declare const ClientTable: <T extends ClientTableEntry>({ className, columnDropdownOptions, columns, data, entriesPerPage, minRows, noWrap, onEntryClick, ...props }: ClientTableProps<T>) => react_jsx_runtime.JSX.Element;
++declare const ClientTable: <T extends ClientTableEntry>({ className, columnDropdownOptions, columns, data, entriesPerPage, minRows, noWrap, onEntryClick, paginationContent, ...props }: ClientTableProps<T>) => react_jsx_runtime.JSX.Element;
+-
++
+ declare const Collapsible: React$1.ForwardRefExoticComponent<Omit<_radix_ui_react_collapsible.CollapsibleProps & React$1.RefAttributes<HTMLDivElement>, "ref"> & React$1.RefAttributes<HTMLDivElement>> & {
+     Content: React$1.ForwardRefExoticComponent<_radix_ui_react_collapsible.CollapsibleContentProps & React$1.RefAttributes<HTMLDivElement>>;
+     Trigger: React$1.ForwardRefExoticComponent<_radix_ui_react_collapsible.CollapsibleTriggerProps & React$1.RefAttributes<HTMLButtonElement>>;

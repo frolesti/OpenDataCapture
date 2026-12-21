@@ -2,7 +2,20 @@
 
 import { CurrentUser, ParseSchemaPipe, RouteAccess, ValidObjectIdPipe } from '@douglasneuroinformatics/libnest';
 import type { AppAbility } from '@douglasneuroinformatics/libnest';
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+  StreamableFile
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { InstrumentKind } from '@opendatacapture/runtime-core';
 import type { User } from '@prisma/client';
@@ -12,12 +25,29 @@ import { CreateInstrumentRecordDto } from './dto/create-instrument-record.dto';
 import { ReserveOrionPatientCodeDto } from './dto/reserve-orion-patient-code.dto';
 import { UpdateInstrumentRecordDto } from './dto/update-instrument-record.dto';
 import { UploadInstrumentRecordsDto } from './dto/upload-instrument-record.dto';
+import { InstrumentRecordPdfService } from './instrument-record-pdf.service';
 import { InstrumentRecordsService } from './instrument-records.service';
 
 @ApiTags('Instrument Records')
 @Controller('instrument-records')
 export class InstrumentRecordsController {
-  constructor(private readonly instrumentRecordsService: InstrumentRecordsService) {}
+  constructor(
+    private readonly instrumentRecordsService: InstrumentRecordsService,
+    private readonly instrumentRecordPdfService: InstrumentRecordPdfService
+  ) {}
+
+  @ApiOperation({ summary: 'Download completed OMEGA, ORION or THERA patient CRFs' })
+  @Get(':id/pdf')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @RouteAccess({ action: 'read', subject: 'InstrumentRecord' })
+  async downloadPatientPdf(@Param('id', ValidObjectIdPipe) id: string, @CurrentUser('ability') ability: AppAbility) {
+    const { bytes, filename } = await this.instrumentRecordPdfService.downloadPatient(id, ability);
+    return new StreamableFile(Buffer.from(bytes), {
+      disposition: `attachment; filename="${filename}"`,
+      type: 'application/pdf'
+    });
+  }
 
   @ApiOperation({ summary: 'Create Instrument Record' })
   @Post()

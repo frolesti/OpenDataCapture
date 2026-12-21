@@ -4,6 +4,7 @@ import { Button, Dialog } from '@douglasneuroinformatics/libui/components';
 import { useTranslation } from '@douglasneuroinformatics/libui/hooks';
 import { Edit, Trash2 } from 'lucide-react';
 
+import { DownloadRecordPdfButton } from '@/components/DownloadRecordPdfButton';
 import type { TheraDatahubVisit } from '@/utils/thera-datahub';
 
 type StudyVisitActionsProps = {
@@ -22,6 +23,7 @@ export function StudyVisitActions({ canDelete, canEdit, onDelete, onEdit, visits
 
   return (
     <div className="flex items-center gap-1">
+      {visits[0] && <DownloadRecordPdfButton recordId={visits[0].__id__} />}
       <Button aria-label={editLabel} disabled={!canEdit} size="icon" variant="ghost" onClick={() => setAction('edit')}>
         <Edit className="h-4 w-4" />
       </Button>

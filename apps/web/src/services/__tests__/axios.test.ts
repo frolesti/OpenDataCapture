@@ -62,6 +62,19 @@ describe('submission notification ownership', () => {
     expect(authorization).toBe('Bearer signed-token');
   });
 
+  it.each([
+    ['/v1/instrument-records/record-id/pdf', 0],
+    ['/v1/instrument-records', 10000]
+  ])('does not impose the ordinary request timeout on patient PDFs (%s)', async (url, expectedTimeout) => {
+    let timeout: number | undefined;
+    axios.defaults.adapter = async (config) => {
+      timeout = config.timeout;
+      return { config, data: {}, headers: {}, status: 200, statusText: 'OK' };
+    };
+    await axios.get(url);
+    expect(timeout).toBe(expectedTimeout);
+  });
+
   it.each(['patch', 'delete'])('preserves authentication for the protected setup %s operation', async (method) => {
     mocks.token.mockReturnValue('signed-token');
     let authorization: unknown;
