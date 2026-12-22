@@ -11,6 +11,7 @@ import {
 } from './clinical-pdf-overlay';
 import { isOmegaData, isOmegaInstrument } from './omega-pdf';
 import { overlayOrion } from './orion-pdf';
+import { PdfPageDetails } from './pdf-page-details';
 import { overlayThera, overlayTheraEnd } from './thera-pdf';
 
 import type { ClinicalPdfRecord } from './clinical-pdf-overlay';
@@ -49,8 +50,19 @@ function theraEvents(overlays: ClinicalPdfOverlay[]) {
     for (const key of ['device_deficiency_records', 'adverse_event_records']) {
       const entries = pdf.value(key);
       if (!Array.isArray(entries)) continue;
-      for (const value of entries) {
-        if (!isOmegaData(value) || index >= 10) continue;
+      const events: unknown[] = entries;
+      pdf.consume(key);
+      for (const [eventIndex, value] of events.entries()) {
+        if (!isOmegaData(value) || index >= 10) {
+          pdf
+            .withData(
+              { [key]: value },
+              21,
+              `${visitName(pdf.record)} - ${key === 'device_deficiency_records' ? 'Deficiencia' : 'Acontecimiento adverso'} ${eventIndex + 1}`
+            )
+            .finish('');
+          continue;
+        }
         const top = 216 + index++ * 30.35;
         const entries: [string, unknown][] = [
           ['Fecha de inicio', pdf.dateText(value.onset_date) ?? readableClinicalValue(value.onset_date)],
@@ -76,6 +88,22 @@ function theraEvents(overlays: ClinicalPdfOverlay[]) {
             7
           )
         );
+        const mapped = new Set([
+          'action_evolution',
+          'causality',
+          'clinical_signs',
+          'description',
+          'onset_date',
+          'resolution_date',
+          'status'
+        ]);
+        pdf
+          .withData(
+            Object.fromEntries(Object.entries(value).filter(([field]) => !mapped.has(field))),
+            21,
+            `${visitName(pdf.record)} - Registro de seguridad ${index}`
+          )
+          .finish('');
       }
     }
   }
@@ -98,8 +126,18 @@ function orionEvents(overlays: ClinicalPdfOverlay[]) {
   for (const pdf of overlays) {
     const records = pdf.value('adverse_event_records');
     if (!Array.isArray(records)) continue;
-    for (const value of records) {
-      if (!isOmegaData(value) || index >= 6) continue;
+    pdf.consume('adverse_event_records');
+    for (const [eventIndex, value] of records.entries()) {
+      if (!isOmegaData(value) || index >= 6) {
+        pdf
+          .withData(
+            { adverse_event_records: value },
+            14,
+            `${visitName(pdf.record)} - Acontecimiento adverso ${eventIndex + 1}`
+          )
+          .finish('');
+        continue;
+      }
       const row = index++;
       const page = row === 5 ? 14 : 13;
       const top = row === 5 ? 204 : [175, 264, 352, 441, 501][row]!;
@@ -134,6 +172,22 @@ function orionEvents(overlays: ClinicalPdfOverlay[]) {
         child.choice('outcome', outcomes, [page, start, start + 88, 305, 439]);
         child.choice('seriousness', seriousness, [page, start, start + 88, 588]);
       }
+      const mapped = new Set([
+        'actions_taken',
+        'intensity',
+        'onset_date',
+        'outcome',
+        'reaction',
+        'resolution_date',
+        'seriousness'
+      ]);
+      pdf
+        .withData(
+          Object.fromEntries(Object.entries(value).filter(([field]) => !mapped.has(field))),
+          page,
+          `${visitName(pdf.record)} - Acontecimiento adverso ${row + 1}`
+        )
+        .finish('');
     }
   }
 }
@@ -169,9 +223,13 @@ async function renderClinicalStudyPdf(study: Exclude<PdfStudy, 'OMEGA'>, records
     }
     document.registerFontkit(fontkit);
     const font = await document.embedFont(fontBytes, { subset: true });
+    const details = new PdfPageDetails(font);
+    const firstPages: { [visit: string]: number } =
+      study === 'THERA' ? { END: 20, V0: 2, V1: 8, V2: 11, V3: 15, V4: 16 } : { SEGUIMIENTO: 9, SELECCIÓN: 2 };
     const overlays = order.flatMap((visit) => {
       const record = visits.get(visit)?.[occurrence];
-      return record ? [new ClinicalPdfOverlay(document, font, layout, record, `${study} ${visit}`)] : [];
+      const page = firstPages[visit]!;
+      return record ? [new ClinicalPdfOverlay(document, font, layout, record, `${study} ${visit}`, details, page)] : [];
     });
     for (const pdf of overlays) {
       const visit = getTheraVisit(pdf.record.instrumentName);
@@ -197,6 +255,7 @@ async function renderClinicalStudyPdf(study: Exclude<PdfStudy, 'OMEGA'>, records
     if (study === 'THERA') theraEvents(overlays);
     else orionEvents(overlays);
     for (const pdf of overlays) pdf.finish(code);
+    details.render();
     const completed = await PDFDocument.load(await document.save());
     for (const page of await result.copyPages(completed, completed.getPageIndices())) result.addPage(page);
   }

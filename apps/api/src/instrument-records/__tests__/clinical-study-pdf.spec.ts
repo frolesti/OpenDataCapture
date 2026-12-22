@@ -43,12 +43,10 @@ describe('Original clinical study CRF exports', () => {
       );
       const result = await PDFDocument.load(await renderClinicalStudyPdf('THERA', records));
       const source = await PDFDocument.load(await readFile(path.resolve('public/pdf/thera-crf-2026-09-18.pdf')));
-      expect(
-        result
-          .getPages()
-          .slice(0, 21)
-          .map((page) => page.getSize())
-      ).toEqual(source.getPages().map((page) => page.getSize()));
+      expect(result.getPageCount()).toBe(21);
+      expect(result.getPages().map((page) => page.getWidth())).toEqual(
+        source.getPages().map((page) => page.getWidth())
+      );
       const signatures = text.mock.calls.filter(([value]) => value === investigator.username);
       expect(signatures).toHaveLength(6);
       expect(text.mock.calls.filter(([value]) => value === 'AME')).toHaveLength(6);
@@ -157,17 +155,46 @@ describe('Original clinical study CRF exports', () => {
         record('THERA_SGM_2026_V3', { old_flag: false, old_measure: 0, visit_date: '2026-01-09' })
       ])
     );
-    expect(pdf.getPageCount()).toBeGreaterThan(42);
-    const output = text.mock.calls
-      .map(([value]) => value)
-      .filter((value) => !value.endsWith('- Anexo de respuestas'))
-      .join('');
+    expect(pdf.getPageCount()).toBe(42);
+    expect(pdf.getPage(14).getHeight()).toBeGreaterThan(842);
+    const output = text.mock.calls.map(([value]) => value).join('');
+    expect(output).not.toMatch(/anexo|ver anexo/i);
     expect(output).toContain(notes);
     expect(output).toContain('old measure: 0');
     expect(output).toContain('old flag: No');
     expect(output).toContain('Nota histórica adicional');
     expect(output).toContain('Iniciales históricas alternativas');
     expect(text.mock.calls.filter(([value]) => value === investigator.username)).toHaveLength(2);
+  });
+
+  it('does not add pages or visit details for redundant THERA metadata and keeps useful context on that visit page', async () => {
+    const text = vi.spyOn(PDFPage.prototype, 'drawText');
+    const source = await PDFDocument.load(await readFile(path.resolve('public/pdf/thera-crf-2026-09-18.pdf')));
+    const baseline = await PDFDocument.load(
+      await renderClinicalStudyPdf('THERA', [
+        record('THERA_SGM_2026_V0', { _thera_test_dates: true, professional_attestation: true, study_visit: 'V0' })
+      ])
+    );
+    expect(baseline.getPages().map((page) => page.getSize())).toEqual(source.getPages().map((page) => page.getSize()));
+    const followup = await PDFDocument.load(
+      await renderClinicalStudyPdf('THERA', [
+        record('THERA_SGM_2026_V1', {
+          _thera_test_dates: true,
+          baseline_date: '2026-11-01',
+          site_hospital: 'Hospital de ejemplo',
+          study_visit: 'V1'
+        })
+      ])
+    );
+    expect(followup.getPageCount()).toBe(21);
+    expect(followup.getPage(7).getHeight()).toBeGreaterThan(source.getPage(7).getHeight());
+    expect(
+      followup.getPages().filter((page, index) => page.getHeight() !== source.getPage(index).getHeight())
+    ).toHaveLength(1);
+    const output = text.mock.calls.map(([value]) => value).join('\n');
+    expect(output).toContain('Hospital: Hospital de ejemplo');
+    expect(output).toContain('Fecha de la visita basal: 2026-11-01');
+    expect(output).not.toMatch(/anexo|study visit|thera test dates|Registro:|Firma textual/i);
   });
 
   it('rejects mixed studies, mixed patient codes and incompatible characters instead of emitting incomplete documents', async () => {

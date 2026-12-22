@@ -181,14 +181,18 @@ applyTo: 'apps/playground/src/instruments/production-documents/**/*.ts,apps/play
   `removeSubjectIdScope(record.subjectId)`. No usar l'usuari que descarrega ni
   exigir que els registres antics conservin un autor de sessio o un compte actiu.
   Conservar les inicials desades; si falten, obtenir-les del nom i cognoms verificats.
-  Afegir annexos llegibles per a respostes que no caben o no tenen camp al model;
-  no retallar-les ni reinterpretar-les. La firma textual no es una firma digital certificada.
+  No afegir annexos ni pagines finals de metadades. Ometre marques internes
+  com `_thera_test_dates` i el tipus de visita ja identificat al model.
+  Integrar les respostes sense camp equivalent i les que no caben al peu de
+  la mateixa pagina de la visita o apartat, ampliant-la nomes quan calgui,
+  sense tapar, escalar ni retallar el CRF original o les respostes.
+  La firma textual no es una firma digital certificada.
   Agrupar nomes registres autoritzats del mateix estudi, grup, investigador i codi
   de pacient, incloses les edicions historiques. A ORION i THERA, completar un
   quadern original amb les visites desades, en ordre de protocol. No firmar visites
   absents ni deduir criteris individuals dels resultats agregats. Conservar les
-  submissions repetides en quaderns addicionals i els camps sense equivalent en
-  annexos. Els blocs condicionals sense resposta continuen buits.
+  submissions repetides en quaderns addicionals i els camps sense equivalent a
+  la mateixa pagina corresponent. Els blocs condicionals sense resposta continuen buits.
   Usar ORION del 19/06/2026 i THERA del 18/09/2026; no tornar al THERA antic de
   juliol. Incloure els originals, les coordenades extretes i la font als assets
   publics de l'API, disponibles tambe a la imatge de produccio.

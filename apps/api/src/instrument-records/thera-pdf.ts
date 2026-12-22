@@ -216,6 +216,11 @@ function theraAssessments(pdf: ClinicalPdfOverlay, visit: TheraVisit) {
 function overlayThera(pdf: ClinicalPdfOverlay, visit: TheraVisit) {
   const firstPage = { V0: 2, V1: 8, V2: 11, V3: 15, V4: 16 }[visit];
   pdf.date('visit_date', firstPage, visit === 'V0' ? 177.3 : visit === 'V1' ? 178.5 : 182.7);
+  if (visit !== 'V0') {
+    pdf.detail('site_hospital', firstPage, 'Hospital');
+    pdf.detail('baseline_date', firstPage, 'Fecha de la visita basal');
+    pdf.detail('first_visit_date', firstPage, 'Fecha de la primera visita');
+  }
   if (visit === 'V0') theraBaseline(pdf);
   theraAssessments(pdf, visit);
   if (visit === 'V0' || visit === 'V1') {
@@ -224,15 +229,9 @@ function overlayThera(pdf: ClinicalPdfOverlay, visit: TheraVisit) {
     pdf.choice('injections_performed', YES_NO, [page, 312 + offset, 327 + offset]);
     pdf.text('injections_not_performed_reason', page, 175, 313 + offset, 140);
     pdf.choice('device_deficiency', NO_YES, [page, 336 + offset, 351 + offset]);
-    const deficiencies = pdf.value('device_deficiency_records');
-    if (Array.isArray(deficiencies) && deficiencies.length) {
-      pdf.write(page, 60, 350 + offset, 185, 'Ver anexo: deficiencias', 'Deficiencias');
-    }
     pdf.text('injection_count', page, 315, 375 + offset, 30);
     pdf.text('injection_volume_ml', page, 273, 436 + offset, 24);
-    if (pdf.value('injection_sites') !== undefined) {
-      pdf.write(page, 60, 422 + offset, 475, 'Localizaciones de las inyecciones: ver anexo', 'Localizaciones', 8);
-    }
+    pdf.detail('injection_sites', page, 'Localizaciones de las inyecciones');
   }
   const safety = {
     V0: [7, 477, 492],

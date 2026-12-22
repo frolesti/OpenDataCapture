@@ -6,6 +6,8 @@ import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb } from 'pdf-lib';
 import type { PDFFont, PDFPage } from 'pdf-lib';
 
+import { PdfPageDetails } from './pdf-page-details';
+
 type OmegaPdfRecord = {
   data: { [key: string]: unknown };
   date: Date;
@@ -139,14 +141,16 @@ function isUiField(key: string) {
 }
 
 class OmegaOverlay {
-  private readonly annex: { label: string; value: string }[] = [];
+  private readonly details: PdfPageDetails;
   private readonly used = new Set<string>();
 
   constructor(
     private readonly document: PDFDocument,
     private readonly font: PDFFont,
     private readonly record: OmegaPdfRecord
-  ) {}
+  ) {
+    this.details = new PdfPageDetails(font);
+  }
 
   render() {
     const code = getOmegaPatientCode(this.record.data);
@@ -222,8 +226,7 @@ class OmegaOverlay {
       const answer = this.take(keys);
       if (!answer) return;
       if (answer.value === true) this.cross(page, 500.25, y);
-      else if (answer.value !== false)
-        this.annex.push({ label: answer.key.replaceAll('_', ' '), value: readable(answer.value) });
+      else if (answer.value !== false) this.detail(page, answer.key.replaceAll('_', ' '), readable(answer.value));
     };
     risks.forEach((key, index) => booleanBox([`RF_${key}`, key], 2, riskY[index]!));
     comorbidities.forEach(([key, oldKey], index) => booleanBox([`com_${key}`, oldKey!], 3, comorbidityY[index]!));
@@ -249,13 +252,10 @@ class OmegaOverlay {
     if (reason) this.text(7, 330, 542, 205, readable(reason.value), LABELS.reason_not_completed_other!, 9);
     for (const [key, value] of Object.entries(this.record.data)) {
       if (!this.used.has(key) && !isUiField(key) && value !== undefined && value !== null && value !== '') {
-        this.annex.push({ label: LABELS[key] ?? key.replaceAll('_', ' '), value: readable(value) });
+        this.detail(key === 'other_treatment' ? 7 : 2, LABELS[key] ?? key.replaceAll('_', ' '), readable(value));
       }
     }
-    if (this.annex.length) {
-      this.raw(this.document.getPage(7), 58, 695, 'Respuestas adicionales: véanse los anexos adjuntos.', 9);
-      this.renderAnnex(code, initials);
-    }
+    this.details.render();
   }
 
   private choice(keys: string | string[], page: number, options: { [key: string]: readonly [number, number] }) {
@@ -263,11 +263,7 @@ class OmegaOverlay {
     if (!answer) return;
     const point = typeof answer.value === 'string' ? options[answer.value] : undefined;
     if (point) this.cross(page, ...point);
-    else
-      this.annex.push({
-        label: LABELS[answer.key] ?? answer.key.replaceAll('_', ' '),
-        value: readable(answer.value, true)
-      });
+    else this.detail(page, LABELS[answer.key] ?? answer.key.replaceAll('_', ' '), readable(answer.value, true));
   }
 
   private cross(page: number, x: number, y: number) {
@@ -286,7 +282,7 @@ class OmegaOverlay {
     const answer = this.take(keys);
     if (!answer) return;
     if (typeof answer.value !== 'string' || !/^\d{2}-\d{2}-\d{4}$/.test(answer.value)) {
-      this.annex.push({ label: LABELS[answer.key] ?? answer.key.replaceAll('_', ' '), value: readable(answer.value) });
+      this.detail(page, LABELS[answer.key] ?? answer.key.replaceAll('_', ' '), readable(answer.value));
       return;
     }
     const digits = answer.value.replaceAll('-', '');
@@ -294,6 +290,10 @@ class OmegaOverlay {
       const width = this.font.widthOfTextAtSize(digit, 10);
       this.raw(this.document.getPage(page), centres[index]! - width / 2, y - 1, digit);
     });
+  }
+
+  private detail(page: number, label: string, value: string) {
+    this.details.add(this.document.getPage(page), 'OMEGA - Datos de la visita', label, value);
   }
 
   private diagnosis() {
@@ -364,17 +364,16 @@ class OmegaOverlay {
           if (!answer) continue;
           const heading = `${label}, pauta ${course}: ${description}`;
           if (course === 1) this.text(page, x, y - 1, width, readable(answer.value).replaceAll('-', '/'), heading, 8);
-          else this.annex.push({ label: heading, value: readable(answer.value) });
+          else this.detail(page, heading, readable(answer.value));
         }
         if (course === 1) {
           this.choice(aliases('cont'), page, { no: [363.2, y + 6.55], si: [336.25, y + 6.55] });
-          // Paper shares interruption reasons between courses; extra courses stay in the annex to retain attribution.
+          // Paper shares interruption reasons; keep extra courses beside their own treatment.
           const offsets = [0, 12.4, 24.5, 36.6, 61.2, 73.2, 85.6, 96.65];
           const reason = this.take(aliases('reason_end'));
           if (reason) {
             const index = REASONS.findIndex(([value]) => value === reason.value);
-            if (index < 0)
-              this.annex.push({ label: `${label}: motivo de interrupción`, value: readable(reason.value) });
+            if (index < 0) this.detail(page, `${label}: motivo de interrupción`, readable(reason.value));
             else
               this.cross(
                 drug === 'romo' && index === 7 ? 7 : page,
@@ -388,16 +387,12 @@ class OmegaOverlay {
             ['reason_end', 'Motivo de interrupción']
           ] as const) {
             const answer = this.take(aliases(suffix));
-            if (answer)
-              this.annex.push({
-                label: `${label}, pauta ${course}: ${description}`,
-                value: readable(answer.value, true)
-              });
+            if (answer) this.detail(page, `${label}, pauta ${course}: ${description}`, readable(answer.value, true));
           }
         }
         if (course === 3) {
           const answer = this.take(`${drug}_additional_details`);
-          if (answer) this.annex.push({ label: `${label}: pautas adicionales`, value: readable(answer.value) });
+          if (answer) this.detail(page, `${label}: pautas adicionales`, readable(answer.value));
         }
       }
     });
@@ -414,8 +409,8 @@ class OmegaOverlay {
       (decimal ? Math.abs(value * 10 - Math.round(value * 10)) > 1e-8 : !Number.isInteger(value)) ||
       digits.length > centres.length
     ) {
-      this.annex.push({ label: LABELS[key]!, value: readable(answer.value) });
-      this.raw(this.document.getPage(page), centres[0]! - 7, y, 'Anexo', 7);
+      this.detail(page, LABELS[key]!, readable(answer.value));
+      this.raw(this.document.getPage(page), centres[0]! - 7, y, '*', 7);
       return;
     }
     const offset = centres.length - digits.length;
@@ -437,75 +432,6 @@ class OmegaOverlay {
       );
     }
     page.drawText(text, { color: INK, font: this.font, size, x, y: page.getHeight() - top - size });
-  }
-
-  private renderAnnex(code: string, initials: string) {
-    let page: PDFPage;
-    let y = 65;
-    const newPage = () => {
-      page = this.document.addPage([595.303937, 841.889764]);
-      this.raw(page, 50, 35, 'OMEGA-FF-AP-2025 - Anexo de respuestas', 12);
-      y = 65;
-    };
-    newPage();
-    const line = (value: string, size = 10) => {
-      if (y > 760) newPage();
-      this.raw(page, 50, y, value, size);
-      y += 15;
-    };
-    const widths = new Map<string, number>();
-    const width = (text: string) => {
-      let value = widths.get(text);
-      if (value === undefined) {
-        value = this.font.widthOfTextAtSize(text, 10);
-        widths.set(text, value);
-      }
-      return value;
-    };
-    const wrap = (text: string) => {
-      let buffer = '';
-      const tokens =
-        text
-          .replace(/\r\n?/g, '\n')
-          .replaceAll('\t', '    ')
-          .match(/[^\s]+|[^\S\n]+|\n/gu) ?? [];
-      for (const token of tokens) {
-        if (token === '\n') {
-          line(buffer);
-          buffer = '';
-          continue;
-        }
-        if (width(buffer + token) <= 495) {
-          buffer += token;
-          continue;
-        }
-        if (buffer) {
-          line(buffer);
-          buffer = '';
-        }
-        if (width(token) <= 495) {
-          buffer = token;
-          continue;
-        }
-        for (const char of Array.from(token)) {
-          if (width(buffer + char) > 495) {
-            line(buffer);
-            buffer = '';
-          }
-          buffer += char;
-        }
-      }
-      if (buffer) line(buffer);
-    };
-    wrap(`Código del paciente: ${code}`);
-    wrap(`Fecha del registro: ${this.record.date.toISOString().slice(0, 10)}`);
-    wrap(`Iniciales: ${initials}`);
-    wrap(`Firma del investigador (nombre de usuario): ${this.record.investigator.username}`);
-    line('Firma textual identificativa; no es una firma digital certificada.', 8);
-    for (const answer of this.annex) {
-      y += 9;
-      wrap(`${answer.label}: ${answer.value}`);
-    }
   }
 
   private take(keys: string | string[]) {
@@ -530,8 +456,8 @@ class OmegaOverlay {
     if (!value) return;
     const fits = !/[\r\n\t]/.test(value) && this.font.widthOfTextAtSize(value, size) <= width;
     if (!fits) {
-      this.annex.push({ label, value });
-      value = 'Ver anexo';
+      this.detail(page, label, value);
+      value = this.font.widthOfTextAtSize('Detalle al pie', size) <= width ? 'Detalle al pie' : '*';
     }
     this.raw(
       this.document.getPage(page),

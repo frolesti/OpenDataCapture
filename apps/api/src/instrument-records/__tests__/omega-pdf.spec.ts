@@ -59,7 +59,7 @@ describe('OMEGA original CRF PDF', () => {
     expect(crosses).toHaveBeenCalledTimes((6 * 2 + 2) * 2);
   });
 
-  it('preserves extra courses, unsupported paper options, precise numbers and long text in paginated annexes', async () => {
+  it('preserves extra courses, unsupported paper options, precise numbers and long text on their original pages without annexes', async () => {
     const text = vi.spyOn(PDFPage.prototype, 'drawText');
     const notes = 'Texto clínico extenso con acentos y precisión. '.repeat(400);
     const bytes = await renderOmegaPatientPdf([
@@ -79,7 +79,9 @@ describe('OMEGA original CRF PDF', () => {
       })
     ]);
     const pdf = await PDFDocument.load(bytes);
-    expect(pdf.getPageCount()).toBeGreaterThan(9);
+    expect(pdf.getPageCount()).toBe(8);
+    expect(pdf.getPage(5).getHeight()).toBeGreaterThan(842);
+    expect(pdf.getPage(2).getHeight()).toBeGreaterThan(842);
     const output = text.mock.calls.map(([value]) => value).join('\n');
     expect(output).toContain('Altamente activo');
     expect(output).toContain('Peso (kg): 67.25');
@@ -87,15 +89,11 @@ describe('OMEGA original CRF PDF', () => {
     expect(output).toContain('Alendronato, pauta 2: Continúa: Sí');
     expect(output).toContain('Alendronato, pauta 3: Fecha inicio: 03-01-2023');
     expect(output).toContain('Fisioterapia individual');
-    expect(
-      text.mock.calls
-        .map(([value]) => value)
-        .filter((value) => value !== 'OMEGA-FF-AP-2025 - Anexo de respuestas')
-        .join('')
-    ).toContain(notes);
+    expect(text.mock.calls.map(([value]) => value).join('')).toContain(notes);
     expect(output).not.toContain('add_alend');
+    expect(output).not.toMatch(/anexo/i);
     for (const [value, options] of text.mock.calls) {
-      expect(options!.y).toBeGreaterThan(35);
+      expect(options!.y).toBeGreaterThan(15);
       expect(options!.x! + options!.font!.widthOfTextAtSize(value, options!.size!)).toBeLessThan(560);
     }
   });

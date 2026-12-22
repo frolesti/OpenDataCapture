@@ -8,6 +8,7 @@ import type { PDFDocument, PDFFont, PDFPage } from 'pdf-lib';
 import { z } from 'zod/v4';
 
 import { getOmegaInitials } from './omega-pdf';
+import { PdfPageDetails } from './pdf-page-details';
 
 import type { OmegaPdfRecord } from './omega-pdf';
 
@@ -114,7 +115,6 @@ function readableClinicalValue(value: unknown, field?: Field | null): string {
 class ClinicalPdfOverlay {
   private readonly characters: ReadonlySet<number>;
   private readonly used = new Set<string>();
-  private readonly widths = new Map<string, number>();
 
   constructor(
     readonly document: PDFDocument,
@@ -122,7 +122,8 @@ class ClinicalPdfOverlay {
     private readonly layout: ClinicalPdfLayout,
     readonly record: ClinicalPdfRecord,
     private readonly visit: string,
-    private readonly annex: { label: string; value: string }[] = []
+    private readonly details: PdfPageDetails,
+    private readonly detailsPage: number
   ) {
     this.characters = new Set(font.getCharacterSet());
   }
@@ -143,7 +144,7 @@ class ClinicalPdfOverlay {
       typeof entry === 'boolean' ? (entry ? 'si' : 'no') : String(entry)
     );
     if (selected.some((value) => !values.includes(value))) {
-      this.addAnnex(answer.key, answer.value);
+      this.addDetail(answer.key, answer.value, regions[0]![0]);
       return;
     }
     for (const value of selected) {
@@ -158,7 +159,7 @@ class ClinicalPdfOverlay {
     const value = typeof answer.value === 'number' ? answer.value : NaN;
     const x = xs[value - first];
     if (!Number.isInteger(value) || x === undefined) {
-      this.addAnnex(key, answer.value);
+      this.addDetail(key, answer.value, page);
       return;
     }
     const target = this.document.getPage(page - 1);
@@ -172,6 +173,10 @@ class ClinicalPdfOverlay {
     });
   }
 
+  consume(key: string) {
+    this.used.add(key);
+  }
+
   date(key: readonly string[] | string, page: number, top: number) {
     const row = this.layout[page - 1]!.dates.find((row) => row.x.length === 8 && Math.abs(row.y - top) < 3);
     if (!row) throw new Error(`Missing CRF date cells: page ${page}, top ${top}`);
@@ -179,7 +184,7 @@ class ClinicalPdfOverlay {
     if (!answer) return;
     const display = this.dateText(answer.value);
     if (!display) {
-      this.addAnnex(answer.key, answer.value);
+      this.addDetail(answer.key, answer.value, page);
       return;
     }
     display
@@ -207,10 +212,18 @@ class ClinicalPdfOverlay {
     return `${canonical.slice(8, 10)}/${canonical.slice(5, 7)}/${canonical.slice(0, 4)}`;
   }
 
+  detail(key: string, page = this.detailsPage, label = this.label(key)) {
+    const answer = this.take(key);
+    if (answer) this.addDetail(key, answer.value, page, label);
+  }
+
   finish(code: string) {
     for (const [key, value] of Object.entries(this.record.data)) {
       if (
         this.used.has(key) ||
+        key === '_thera_test_dates' ||
+        (key === 'study_visit' && typeof value === 'string' && this.visit === `THERA ${value}`) ||
+        (key === 'professional_attestation' && value === true) ||
         /^add_(prev_treatment|current_treatment|concomitant_treatment|comorbidity)_[2-4]$/.test(key) ||
         value === undefined ||
         value === null ||
@@ -218,68 +231,8 @@ class ClinicalPdfOverlay {
       )
         continue;
       if ((key === 'patient_code' || key === 'user_code') && value === code) continue;
-      this.addAnnex(key, value);
-    }
-    if (!this.annex.length) return;
-    let page: PDFPage;
-    let y = 65;
-    const nextPage = () => {
-      page = this.document.addPage([595.3, 841.89]);
-      this.raw(page, 45, 28, `${this.visit} - Anexo de respuestas`, 12);
-      y = 55;
-    };
-    const line = (value: string) => {
-      if (y > 775) nextPage();
-      this.raw(page, 45, y, value, 9);
-      y += 14;
-    };
-    const width = (text: string) => {
-      let value = this.widths.get(text);
-      if (value === undefined) {
-        value = this.font.widthOfTextAtSize(text, 9);
-        this.widths.set(text, value);
-      }
-      return value;
-    };
-    const wrap = (text: string) => {
-      let buffer = '';
-      for (const token of text
-        .replace(/\r\n?/g, '\n')
-        .replaceAll('\t', '    ')
-        .match(/[^\s]+|[^\S\n]+|\n/gu) ?? []) {
-        if (token === '\n') {
-          line(buffer);
-          buffer = '';
-          continue;
-        }
-        if (width(buffer + token) <= 505) {
-          buffer += token;
-          continue;
-        }
-        if (buffer) line(buffer);
-        buffer = '';
-        if (width(token) <= 505) {
-          buffer = token;
-          continue;
-        }
-        for (const char of token) {
-          if (width(buffer + char) > 505) {
-            line(buffer);
-            buffer = '';
-          }
-          buffer += char;
-        }
-      }
-      if (buffer) line(buffer);
-    };
-    nextPage();
-    wrap(`Código del paciente: ${code}`);
-    wrap(`Registro: ${this.record.date.toISOString()}`);
-    wrap(`Iniciales: ${clinicalInitials(this.record)}; INVESTIGADOR: ${this.record.investigator.username}`);
-    wrap('Firma textual identificativa; no es una firma digital certificada.');
-    for (const item of this.annex) {
-      y += 7;
-      wrap(`${item.label}: ${item.value}`);
+      const page = key.startsWith('followup_') && this.visit.startsWith('ORION') ? 9 : this.detailsPage;
+      this.addDetail(key, value, page);
     }
   }
 
@@ -290,8 +243,8 @@ class ClinicalPdfOverlay {
     if (!answer) return;
     const value = answer.value;
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || String(value).length > row.x.length) {
-      this.addAnnex(key, value);
-      this.write(page, row.x.at(-1)! + 40, row.y, 100, 'Ver anexo', key, 8);
+      this.addDetail(key, value, page);
+      this.write(page, row.x.at(-1)! + 40, row.y, 100, 'Detalle al pie', key, 8);
       return;
     }
     const digits = String(value).padStart(row.x.length, ' ');
@@ -338,28 +291,29 @@ class ClinicalPdfOverlay {
     return this.record.data[key];
   }
 
-  withData(data: { [key: string]: unknown }) {
+  withData(data: { [key: string]: unknown }, page = this.detailsPage, context = this.visit) {
     return new ClinicalPdfOverlay(
       this.document,
       this.font,
       this.layout,
       { ...this.record, content: undefined, data },
-      this.visit,
-      this.annex
+      context,
+      this.details,
+      page
     );
   }
 
   write(page: number, x: number, y: number, width: number, value: string, label: string, size = 9) {
     if (!value) return;
     if (/[\r\n\t]/.test(value) || this.font.widthOfTextAtSize(value, size) > width) {
-      this.annex.push({ label: this.label(label), value });
-      value = 'Ver anexo';
+      this.details.add(this.document.getPage(page - 1), this.visit, this.label(label), value);
+      value = this.font.widthOfTextAtSize('Detalle al pie', size) <= width ? 'Detalle al pie' : '*';
     }
     this.raw(this.document.getPage(page - 1), x, y, value, size);
   }
 
-  private addAnnex(key: string, value: unknown) {
-    this.annex.push({ label: this.label(key), value: readableClinicalValue(value, this.field(key)) });
+  private addDetail(key: string, value: unknown, page: number, label = this.label(key)) {
+    this.details.add(this.document.getPage(page - 1), this.visit, label, readableClinicalValue(value, this.field(key)));
   }
 
   private field(key: string) {
