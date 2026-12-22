@@ -215,6 +215,13 @@ applyTo: 'apps/playground/src/instruments/production-documents/**/*.ts,apps/play
   i l'historic correctes, mai totes les preguntes barrejades. Permetre eliminar
   una visita o totes les del mateix pacient, amb confirmacio i operacio atomica.
   No eliminar una visita necessaria per validar altres visites que es conserven.
+- Al DataHub, posar la descarrega a la capcalera, al costat del registre de
+  canvis, fora dels filtres. En escriptori els filtres van en una sola fila.
+  La seleccio inclou tots els resultats filtrats, tambe fora de la pagina actual,
+  i es buida quan canvien estudi, grup, filtres o cerca. Descarregar nomes els
+  seleccionats; sense seleccio, tots els resultats filtrats. CSV i Excel respecten
+  el mateix abast que el ZIP amb un PDF per pacient. No generar ZIP parcials
+  si falla un formulari ni afegir eliminacio massiva sense aprovacio.
 - Nomes `admin` te privilegis administratius. La resta de comptes son
   investigadors, sense permisos addicionals que els elevin. Aplicar-ho a l'API
   i invalidar les sessions antigues, no nomes amagar controls al navegador.

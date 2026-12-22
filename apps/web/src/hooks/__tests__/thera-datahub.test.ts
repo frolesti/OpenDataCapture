@@ -101,6 +101,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('THERA datahub integration', () => {
+  it('exports only the requested visible patient IDs to CSV and Excel, never a hidden or unselected patient', async () => {
+    mocks.records = [record('V0', 2, 'patient-a'), record('V0', 8, 'patient-b')];
+    const { result } = renderHook(() => useGlobalInstrumentVisualization());
+    act(() => result.current.setInstrumentId(THERA_UNIFIED_OPTION_ID));
+    await waitFor(() => expect(result.current.records).toHaveLength(2));
+    const id = result.current.records.find((row) => row.patient_code === 'patient-b')!.__id__;
+    act(() => result.current.dl('CSV', [id]));
+    const content = mocks.download.mock.calls[0]![1]();
+    expect(content).toContain('patient-b');
+    expect(content).not.toContain('patient-a');
+    act(() => result.current.dl('Excel', [id]));
+    expect(mocks.excel.mock.calls[0]![1]).toHaveLength(1);
+    expect(mocks.excel.mock.calls[0]![1][0]).toMatchObject({ patient_code: 'patient-b' });
+    vi.clearAllMocks();
+    act(() => result.current.dl('CSV', []));
+    expect(mocks.download).not.toHaveBeenCalled();
+    expect(mocks.notifications).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
+  });
   it('offers one study instead of five independent visit options', () => {
     const { result } = renderHook(() => useGlobalInstrumentVisualization());
     expect(result.current.instrumentOptions[THERA_UNIFIED_OPTION_ID]).toBe('THERA-SGM-2026');

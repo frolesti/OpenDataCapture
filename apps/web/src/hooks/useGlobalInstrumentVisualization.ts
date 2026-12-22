@@ -534,11 +534,17 @@ export function useGlobalInstrumentVisualization({ params }: UseGlobalInstrument
     });
   }, [records, filters]);
 
-  const dl = (option: 'CSV' | 'CSV Long' | 'Excel' | 'Excel Long' | 'JSON' | 'TSV' | 'TSV Long') => {
+  const dl = (
+    option: 'CSV' | 'CSV Long' | 'Excel' | 'Excel Long' | 'JSON' | 'TSV' | 'TSV Long',
+    recordIds?: readonly string[]
+  ) => {
+    const exportScope = recordIds
+      ? filteredRecords.filter((record) => recordIds.includes(record.__id__))
+      : filteredRecords;
     if (!instrument) {
       notifications.addNotification({ message: t('errors.noInstrumentSelected'), type: 'error' });
       return;
-    } else if (filteredRecords.length === 0) {
+    } else if (exportScope.length === 0) {
       notifications.addNotification({ message: t('errors.noDataToExport'), type: 'error' });
       return;
     }
@@ -547,7 +553,7 @@ export function useGlobalInstrumentVisualization({ params }: UseGlobalInstrument
     const instrumentEdition = instrument.internal?.edition ?? 'unknown';
     const baseFilename = `${currentUser!.username}_${instrumentName}_${instrumentEdition}_${new Date().toISOString()}`;
 
-    const exportRecords = filteredRecords.map((record) => {
+    const exportRecords = exportScope.map((record) => {
       const exported = omit(record, ['__time__', '__id__', '__data__', '__visits__', '__groupId__']);
       return isUnifiedTheraSelected ? omit(exported, ['__instrumentId__']) : exported;
     });

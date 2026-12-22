@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import { camelToSnakeCase, toBasicISOString } from '@douglasneuroinformatics/libjs';
 import {
@@ -27,6 +27,7 @@ import { useGlobalInstrumentVisualization } from '@/hooks/useGlobalInstrumentVis
 import { useSubjectsQuery } from '@/hooks/useSubjectsQuery';
 import { useAppStore } from '@/store';
 import { downloadExcel } from '@/utils/excel';
+import { createPatientPdfArchive } from '@/utils/record-pdf-download';
 import { THERA_UNIFIED_OPTION_ID } from '@/utils/thera-datahub';
 
 const SelectTrigger = Select.Trigger as unknown as React.ComponentType<React.PropsWithChildren<{ className?: string }>>;
@@ -51,6 +52,8 @@ const RouteComponent = () => {
   const [entriesPerPage, setEntriesPerPage] = useState(15);
   const [selectedRecordId, setSelectedRecordId] = useState<null | string>(null);
   const [deleteAllVisits, setDeleteAllVisits] = useState(false);
+  const [selection, setSelection] = useState<{ ids: string[]; scope: string }>({ ids: [], scope: '' });
+  const [pdfProgress, setPdfProgress] = useState<null | number>(null);
 
   const currentGroup = useAppStore((store) => store.currentGroup);
   const currentUser = useAppStore((store) => store.currentUser);
@@ -100,6 +103,54 @@ const RouteComponent = () => {
   const isAdminUser = currentUser?.basePermissionLevel === 'ADMIN';
   const canViewAudit =
     currentUser?.basePermissionLevel === 'ADMIN' || currentUser?.basePermissionLevel === 'GROUP_MANAGER';
+  const selectionScope = JSON.stringify([currentGroup?.id, instrumentId, filters, searchTerm]);
+  useEffect(() => {
+    setSelection({ ids: [], scope: selectionScope });
+  }, [selectionScope]);
+  const selectedIds =
+    selection.scope === selectionScope
+      ? selection.ids.filter((id) => visibleRecords.some((record) => record.__id__ === id))
+      : [];
+  const downloadRecords = selectedIds.length
+    ? visibleRecords.filter((record) => selectedIds.includes(record.__id__))
+    : visibleRecords;
+  const supportsPdf =
+    instrumentId === THERA_UNIFIED_OPTION_ID ||
+    instrumentId === '__ORION_PR_2026__' ||
+    instrument?.internal?.name === 'OMEGA_FF_AP_2025' ||
+    instrument?.internal?.name === 'ESTUDI_OSTEOPOROSIS';
+  const toggleSelected = (id: string) =>
+    setSelection({
+      ids: selectedIds.includes(id) ? selectedIds.filter((selected) => selected !== id) : [...selectedIds, id],
+      scope: selectionScope
+    });
+  const handlePatientDownload = async (option: 'CSV' | 'Excel' | 'PDF (ZIP)') => {
+    if (option !== 'PDF (ZIP)') {
+      dl(
+        option,
+        downloadRecords.map((record) => record.__id__)
+      );
+      return;
+    }
+    setPdfProgress(0);
+    try {
+      const archive = await createPatientPdfArchive(downloadRecords, setPdfProgress);
+      await download(`CRF-${new Date().toISOString().replaceAll(':', '-')}.zip`, archive, {
+        blobType: 'application/zip'
+      });
+    } catch (error) {
+      console.error('Cannot download the selected patient PDFs', error);
+      addNotification({
+        message: t({
+          en: "No s'han pogut descarregar tots els PDF. No s'ha generat cap ZIP incomplet. Torneu-ho a intentar.",
+          fr: 'No se han podido descargar todos los PDF. No se ha generado ningún ZIP incompleto. Vuelva a intentarlo.'
+        }),
+        type: 'error'
+      });
+    } finally {
+      setPdfProgress(null);
+    }
+  };
 
   const selectedRecord = selectedRecordId
     ? records
@@ -192,8 +243,8 @@ const RouteComponent = () => {
         <Heading className="text-center" variant="h2">
           {t('datahub.index.title')}
         </Heading>
-        {canViewAudit && (
-          <div className="mt-2 flex justify-center">
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-3" data-testid="datahub-header-actions">
+          {canViewAudit && (
             <Button className="gap-2" variant="outline" onClick={() => void navigate({ to: '/datahub/audit-log' })}>
               <ClipboardList className="h-4 w-4" />
               {t({
@@ -201,11 +252,34 @@ const RouteComponent = () => {
                 fr: 'Registro de cambios'
               } as any)}
             </Button>
-          </div>
-        )}
+          )}
+          {instrumentId ? (
+            <ActionDropdown
+              className="w-auto"
+              data-testid="datahub-download-dropdown"
+              disabled={downloadRecords.length === 0 || pdfProgress !== null}
+              options={supportsPdf ? ['CSV', 'Excel', 'PDF (ZIP)'] : ['CSV', 'Excel']}
+              title={pdfProgress !== null ? `${pdfProgress} / ${downloadRecords.length}` : t('core.download')}
+              onSelection={(option: 'CSV' | 'Excel' | 'PDF (ZIP)') => void handlePatientDownload(option)}
+            />
+          ) : (
+            !isStandardUser && (
+              <ActionDropdown
+                className="w-auto"
+                data-testid="datahub-export-dropdown"
+                options={['CSV', 'Excel']}
+                title={t('datahub.index.table.export')}
+                onSelection={handleExportSelection}
+              />
+            )
+          )}
+        </div>
       </PageHeader>
       <div className="flex min-w-0 max-w-full grow flex-col">
-        <div className="mb-3 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
+        <div
+          className="mb-3 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none [&>*]:min-w-0"
+          data-testid="datahub-filters"
+        >
           <SearchBar
             className="[&>input]:text-foreground [&>input]:placeholder-muted-foreground min-w-0 [&>input]:min-w-0"
             data-testid="datahub-subject-search-bar"
@@ -324,31 +398,60 @@ const RouteComponent = () => {
                         );
                       });
                   })()}
-                  <ActionDropdown
-                    widthFull
-                    data-spotlight-type="export-data-dropdown"
-                    disabled={!instrumentId}
-                    options={['CSV', 'Excel']}
-                    title={t('core.download')}
-                    triggerClassName="w-full min-w-0"
-                    onSelection={dl}
-                  />
                 </React.Fragment>
-              ) : (
-                !isStandardUser && (
-                  <ActionDropdown
-                    widthFull
-                    data-spotlight-type="export-data-dropdown"
-                    data-testid="datahub-export-dropdown"
-                    options={['CSV', 'Excel']}
-                    title={t('datahub.index.table.export')}
-                    onSelection={handleExportSelection}
-                  />
-                )
-              )}
+              ) : null}
             </React.Fragment>
           </React.Fragment>
         </div>
+        {instrumentId && (
+          <div className="mb-3 flex flex-wrap items-center gap-3" data-testid="datahub-selection">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                aria-label={t({
+                  en: 'Seleccionar tots els resultats filtrats',
+                  fr: 'Seleccionar todos los resultados filtrados'
+                })}
+                checked={visibleRecords.length > 0 && selectedIds.length === visibleRecords.length}
+                disabled={visibleRecords.length === 0 || pdfProgress !== null}
+                ref={(element) => {
+                  if (element)
+                    element.indeterminate = selectedIds.length > 0 && selectedIds.length < visibleRecords.length;
+                }}
+                type="checkbox"
+                onChange={(event) =>
+                  setSelection({
+                    ids: event.target.checked ? visibleRecords.map((record) => record.__id__) : [],
+                    scope: selectionScope
+                  })
+                }
+              />
+              {t({ en: 'Seleccionar tots els resultats filtrats', fr: 'Seleccionar todos los resultados filtrados' })}
+            </label>
+            <span className="text-sm" role="status">
+              {t({
+                en: `${selectedIds.length} seleccionats de ${visibleRecords.length}`,
+                fr: `${selectedIds.length} seleccionados de ${visibleRecords.length}`
+              })}
+            </span>
+            {selectedIds.length > 0 && (
+              <Button
+                disabled={pdfProgress !== null}
+                variant="ghost"
+                onClick={() => setSelection({ ids: [], scope: selectionScope })}
+              >
+                {t({ en: 'Netejar selecció', fr: 'Limpiar selección' })}
+              </Button>
+            )}
+            {selectedIds.length === 0 && (
+              <span className="text-muted-foreground text-sm">
+                {t({
+                  en: 'Sense selecció, es descarreguen tots els resultats filtrats.',
+                  fr: 'Sin selección, se descargan todos los resultados filtrados.'
+                })}
+              </span>
+            )}
+          </div>
+        )}
         {instrumentId ? (
           <ClientTable
             noWrap
@@ -366,48 +469,67 @@ const RouteComponent = () => {
                   const canEditRecord = removeSubjectIdScope(record.__subjectId__ as string) === currentUser?.username;
                   const canDeleteRecord =
                     isAdminUser || removeSubjectIdScope(record.__subjectId__ as string) === currentUser?.username;
+                  const patientCode = record.patientID ?? record.patient_code ?? record.user_code;
+                  const patientLabel =
+                    typeof patientCode === 'string' || typeof patientCode === 'number' ? patientCode : id;
+                  const selectionCheckbox = (
+                    <input
+                      aria-label={t({
+                        en: `Seleccionar pacient ${patientLabel}`,
+                        fr: `Seleccionar paciente ${patientLabel}`
+                      })}
+                      checked={selectedIds.includes(id)}
+                      disabled={pdfProgress !== null}
+                      type="checkbox"
+                      onChange={() => toggleSelected(id)}
+                    />
+                  );
 
                   if (record.__visits__) {
                     return (
-                      <StudyVisitActions
-                        canEdit={!isAdminUser && canEditRecord}
-                        canDelete={canDeleteRecord}
-                        visits={record.__visits__}
-                        onEdit={(visit) => {
-                          const group = currentUser?.groups.find((entry) => entry.id === visit.__groupId__);
-                          if (!group) {
-                            addNotification({
-                              type: 'error',
-                              message: t({
-                                en: "No s'ha pogut recuperar l'estudi d'aquesta visita. Actualitzeu la sessio.",
-                                fr: 'No se ha podido recuperar el estudio de esta visita. Actualice la sesión.'
-                              })
+                      <div className="flex items-center gap-2">
+                        {selectionCheckbox}
+                        <StudyVisitActions
+                          canEdit={!isAdminUser && canEditRecord}
+                          canDelete={canDeleteRecord}
+                          visits={record.__visits__}
+                          onEdit={(visit) => {
+                            const group = currentUser?.groups.find((entry) => entry.id === visit.__groupId__);
+                            if (!group) {
+                              addNotification({
+                                type: 'error',
+                                message: t({
+                                  en: "No s'ha pogut recuperar l'estudi d'aquesta visita. Actualitzeu la sessio.",
+                                  fr: 'No se ha podido recuperar el estudio de esta visita. Actualice la sesión.'
+                                })
+                              });
+                              return;
+                            }
+                            changeGroup(group);
+                            void navigate({
+                              params: { id: visit.__instrumentId__ },
+                              search: { recordId: visit.__id__ },
+                              state: {
+                                initialData: visit.__data__,
+                                recordId: visit.__id__,
+                                recordSubjectId: visit.__subjectId__
+                              },
+                              to: '/instruments/render/$id'
                             });
-                            return;
-                          }
-                          changeGroup(group);
-                          void navigate({
-                            params: { id: visit.__instrumentId__ },
-                            search: { recordId: visit.__id__ },
-                            state: {
-                              initialData: visit.__data__,
-                              recordId: visit.__id__,
-                              recordSubjectId: visit.__subjectId__
-                            },
-                            to: '/instruments/render/$id'
-                          });
-                        }}
-                        onDelete={(id, allVisits) => {
-                          setSelectedRecordId(id);
-                          setDeleteAllVisits(allVisits);
-                          setIsDeleteConfirmOpen(true);
-                        }}
-                      />
+                          }}
+                          onDelete={(id, allVisits) => {
+                            setSelectedRecordId(id);
+                            setDeleteAllVisits(allVisits);
+                            setIsDeleteConfirmOpen(true);
+                          }}
+                        />
+                      </div>
                     );
                   }
 
                   return (
                     <div className="flex items-center gap-1">
+                      {selectionCheckbox}
                       {(instrument?.internal?.name === 'OMEGA_FF_AP_2025' ||
                         instrument?.internal?.name === 'ESTUDI_OSTEOPOROSIS') && (
                         <DownloadRecordPdfButton recordId={id} />

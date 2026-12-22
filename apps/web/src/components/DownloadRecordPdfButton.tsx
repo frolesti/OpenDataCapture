@@ -5,6 +5,8 @@ import { useNotificationsStore, useTranslation } from '@douglasneuroinformatics/
 import axios from 'axios';
 import { Download, Loader2 } from 'lucide-react';
 
+import { getRecordPdf } from '@/utils/record-pdf-download';
+
 export const DownloadRecordPdfButton = ({ recordId }: { recordId: string }) => {
   const [pending, setPending] = useState(false);
   const addNotification = useNotificationsStore((store) => store.addNotification);
@@ -14,19 +16,11 @@ export const DownloadRecordPdfButton = ({ recordId }: { recordId: string }) => {
   const download = async () => {
     setPending(true);
     try {
-      const response = await axios.get<Blob>(`/v1/instrument-records/${recordId}/pdf`, {
-        responseType: 'blob',
-        suppressErrorNotification: true
-      });
-      if (response.data.type.split(';')[0] !== 'application/pdf') {
-        throw new Error('The server did not return a PDF document');
-      }
-      const disposition: unknown = response.headers['content-disposition'];
-      const filename = typeof disposition === 'string' ? /filename="([^"]+)"/.exec(disposition)?.[1] : undefined;
-      const url = URL.createObjectURL(response.data);
+      const { blob, filename } = await getRecordPdf(recordId);
+      const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = filename ?? 'CRF.pdf';
+      anchor.download = filename;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
