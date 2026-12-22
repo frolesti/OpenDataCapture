@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ca">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Guia pràctica - Centre de dades i descàrrega de formularis</title>
+    <style>
+      :root { --ink: #25304a; --muted: #59657b; --purple: #6253db; --line: #dce0eb; --soft: #f3f1ff; }
+      * { box-sizing: border-box; }
+      body { margin: 0; color: var(--ink); background: #e9ebf2; font-family: "Segoe UI", Arial, sans-serif; font-size: 11pt; line-height: 1.35; }
+      .sheet { width: 182mm; margin: 18px auto; padding: 10mm; background: white; }
+      h1 { margin: 0 0 8px; color: var(--purple); font-size: 24pt; line-height: 1.12; }
+      h2 { margin: 0 0 12px; padding-bottom: 8px; border-bottom: 2px solid var(--purple); font-size: 19pt; line-height: 1.18; }
+      h3 { margin: 14px 0 6px; font-size: 12pt; }
+      p { margin: 7px 0; }
+      ul, ol { margin: 7px 0; padding-left: 22px; }
+      li { margin: 5px 0; }
+      .meta, .caption, footer { color: var(--muted); font-size: 9pt; }
+      .meta { margin-bottom: 16px; }
+      .lead { font-size: 12pt; }
+      .note { padding: 9px 11px; margin: 11px 0; background: var(--soft); border-left: 3px solid var(--purple); }
+      table { width: 100%; margin: 10px 0; border-collapse: collapse; font-size: 10pt; line-height: 1.3; }
+      th, td { padding: 7px 8px; border: 1px solid var(--line); vertical-align: top; text-align: left; }
+      th { background: var(--soft); }
+      a { color: var(--purple); text-decoration: none; }
+      figure { margin: 11px 0; break-inside: avoid; text-align: center; }
+      figure img { display: block; max-width: 100%; max-height: 67mm; width: auto; height: auto; margin: auto; border: 1px solid var(--line); border-radius: 5px; }
+      figcaption { margin-top: 5px; color: var(--muted); font-size: 9pt; line-height: 1.25; }
+      footer { margin-top: 15px; padding-top: 7px; border-top: 1px solid var(--line); text-align: right; }
+      @page {
+        size: A4;
+        margin: 14mm;
+        @bottom-center {
+          content: "Guia pràctica · " counter(page) " / " counter(pages);
+          width: 100%;
+          padding-top: 7px;
+          border-top: 1px solid #dce0eb;
+          color: #59657b;
+          font-family: "Segoe UI", Arial, sans-serif;
+          font-size: 9pt;
+          line-height: 1.35;
+          text-align: right;
+          vertical-align: top;
+        }
+      }
+      @media print {
+        body { background: white; }
+        .sheet { width: auto; margin: 0; padding: 0; break-after: page; }
+        .sheet:last-child { break-after: auto; }
+        footer { display: none; }
+        h2, h3 { break-after: avoid; }
+        tr, .note { break-inside: avoid; }
+      }
+      @media screen and (max-width: 720px) {
+        .sheet { width: auto; margin: 10px; padding: 18px; }
+      }
+    </style>
+  </head>
+  <body>
+    <section class="sheet" id="centre-dades">
+      <h1>Centre de dades</h1>
+      <p class="lead">Consultar pacients i descarregar respostes</p>
+      <p class="meta">Alta Medical Services · Revisió: 22/12/2026 · Complement de la guia de gestió d'usuaris, grups i estudis</p>
+      <h3>Què canvia?</h3>
+      <p>La descàrrega queda a la capçalera, al costat del <strong>Registre de canvis</strong>. Els filtres es mantenen en una sola línia en escriptori i s'adapten a les pantalles petites. Les caselles de selecció només apareixen en preparar una descàrrega PDF.</p>
+      <figure>
+        <img src="assets/datahub-descarregues/consulta.png" alt="Centre de dades sense caselles de selecció, amb filtres i el botó Descarregar a la capçalera" />
+        <figcaption>Previsualització local amb dades fictícies. Vista de consulta d'un administrador.</figcaption>
+      </figure>
+      <h3>Filtrar abans de descarregar</h3>
+      <ol>
+        <li>Seleccionar l'estudi o instrument i cercar l'investigador per nom o usuari, si cal.</li>
+        <li>Els administradors també poden filtrar per <strong>centre sanitari</strong> i <strong>investigador</strong>. Aquests controls continuen visibles en tots els instruments, encara que no hi hagi registres ni opcions específiques.</li>
+        <li>Per tornar a ampliar els resultats, buidar la cerca o tornar a l'opció de tots els centres o investigadors. La llista i les exportacions respecten els filtres actius.</li>
+      </ol>
+      <table>
+        <thead><tr><th>Format</th><th>Què descarrega?</th></tr></thead>
+        <tbody>
+          <tr><th>CSV / Excel</th><td>Tots els resultats filtrats, inclosos els d'altres pàgines. Les dades es mantenen en columnes per poder-les analitzar.</td></tr>
+          <tr><th>PDF (ZIP)</th><td>Els pacients que se seleccionin expressament. El ZIP conté un PDF per pacient. Disponible per a OMEGA, ORION i THERA.</td></tr>
+        </tbody>
+      </table>
+      <div class="note"><strong>Sense resultats:</strong> els filtres es conserven i la descàrrega queda desactivada. No cal canviar de pantalla per tornar a filtrar.</div>
+      <footer>Guia pràctica · 1 / 2</footer>
+    </section>
+
+    <section class="sheet" id="pdf">
+      <h2>2. Descarregar els formularis en PDF</h2>
+      <ol>
+        <li>Obrir <strong>Descarregar</strong> i triar <strong>PDF (ZIP)</strong>. Aquesta acció activa la selecció; encara no inicia la descàrrega.</li>
+        <li>Marcar les caselles dels pacients o prémer <strong>Seleccionar tot</strong> per incloure tots els resultats filtrats, també els d'altres pàgines.</li>
+        <li>Revisar la fracció del botó de descàrrega: <strong>2 / 20</strong> significa dos pacients seleccionats dels vint resultats filtrats.</li>
+        <li>Prémer <strong>Descarregar PDF</strong>. Durant la generació, la fracció indica el progrés dels registres seleccionats. El botó queda desactivat fins que acaba.</li>
+      </ol>
+      <figure>
+        <img src="assets/datahub-descarregues/seleccio-pdf.png" alt="Mode PDF amb dues files seleccionades, només Seleccionar tot sobre la taula i el recompte 2 de 20 dins del botó de descàrrega" />
+        <figcaption>Previsualització local. El recompte i la confirmació són al bloc de descàrrega, no sota els filtres.</figcaption>
+      </figure>
+      <p>La creu al costat del botó cancel·la el mode PDF. Desmarcar <strong>Seleccionar tot</strong> buida la selecció. Canviar d'estudi, grup, filtres o cerca també la reinicia. Sense cap pacient seleccionat, no es pot confirmar el PDF.</p>
+      <h3>Què inclou cada PDF?</h3>
+      <ul>
+        <li>El model original de l'estudi amb les respostes desades. A ORION i THERA, les visites es presenten en ordre de protocol; es conserven els enviaments repetits.</li>
+        <li>Les inicials disponibles i el nom d'usuari que consta com a <strong>INVESTIGADOR</strong> als blocs de firma necessaris. No s'utilitza l'usuari que fa la descàrrega.</li>
+        <li>Annexos llegibles quan una resposta no cap al model o no hi té un camp equivalent. Els blocs condicionals sense resposta continuen buits; no s'inventen visites ni respostes.</li>
+      </ul>
+      <div class="note"><strong>Si falla un PDF, no es descarrega un ZIP incomplet.</strong> La selecció es conserva per poder reintentar. Descarregar no modifica ni elimina les dades; es mantenen els permisos d'accés de cada compte.</div>
+      <footer>Guia pràctica · 2 / 2</footer>
+    </section>
+  </body>
+</html>

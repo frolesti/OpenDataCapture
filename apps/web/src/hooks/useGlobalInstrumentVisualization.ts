@@ -38,6 +38,18 @@ type UseGlobalInstrumentVisualizationOptions = {
 const ORION_SELECTION_INTERNAL_NAME = 'ORION_PR_2026_SELECTION';
 const ORION_FOLLOWUP_INTERNAL_NAME = 'ORION_PR_2026_FOLLOWUP';
 const ORION_UNIFIED_OPTION_ID = '__ORION_PR_2026__';
+const DATAHUB_HEALTH_CENTER_FILTER = '__healthCenter__';
+const isHealthCenterField = (key: string) => {
+  const normalized = key
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return (
+    normalized === 'SITE_HOSPITAL' ||
+    normalized === 'CENTRO_SANITARIO' ||
+    (normalized.includes('CENTRO') && normalized.includes('PRIMARIA'))
+  );
+};
 const ORION_EQ5D_LABELS: Record<string, Record<string, string>> = {
   eq5d_activities: {
     '1': 'No tengo problemas para realizar mis actividades cotidianas',
@@ -463,72 +475,28 @@ export function useGlobalInstrumentVisualization({ params }: UseGlobalInstrument
   });
 
   const filterOptions = useMemo(() => {
-    const options: { [key: string]: Set<string> } = {};
-    if (records.length === 0) return options;
-
-    const allKeys = new Set<string>();
+    const options = {
+      __healthCenter__: new Set<string>(currentGroup?.hospitals ?? []),
+      __subjectId__: new Set<string>()
+    };
     records.forEach((record) => {
-      Object.keys(record).forEach((key) => allKeys.add(key));
-    });
-
-    const keys = Array.from(allKeys).filter((k) => {
-      if (k === '__subjectId__') {
-        return true;
-      }
-
-      // Explicitly allow only the specific column requested, case-insensitive and accent-insensitive
-      const normalizedKey = k
-        .toUpperCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
-
-      if (
-        normalizedKey === 'CENTRO_ATENCION_PRIMARIA' ||
-        (isUnifiedTheraSelected && normalizedKey === 'SITE_HOSPITAL') ||
-        normalizedKey === 'CENTRO_SANITARIO' ||
-        (normalizedKey.includes('CENTRO') && normalizedKey.includes('PRIMARIA'))
-      ) {
-        return true;
-      }
-
-      return false;
-    });
-
-    keys.forEach((key) => {
-      options[key] = new Set();
-
-      // Explicitly allow only the specific column requested, case-insensitive and accent-insensitive
-      const normalizedKey = key
-        .toUpperCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
-
-      if (
-        normalizedKey === 'CENTRO_ATENCION_PRIMARIA' ||
-        (isUnifiedTheraSelected && normalizedKey === 'SITE_HOSPITAL') ||
-        normalizedKey === 'CENTRO_SANITARIO' ||
-        (normalizedKey.includes('CENTRO') && normalizedKey.includes('PRIMARIA'))
-      ) {
-        (currentGroup?.hospitals ?? []).forEach((center) => options[key]?.add(center));
-      }
-    });
-
-    records.forEach((record) => {
-      keys.forEach((key) => {
-        const val = record[key];
-        if (typeof val === 'string') {
-          options[key]?.add(val);
+      options.__subjectId__.add(record.__subjectId__);
+      Object.entries(record).forEach(([key, value]) => {
+        if (isHealthCenterField(key) && typeof value === 'string' && value.trim()) {
+          options[DATAHUB_HEALTH_CENTER_FILTER].add(value);
         }
       });
     });
-
     return options;
-  }, [currentGroup?.hospitals, isUnifiedTheraSelected, records]);
+  }, [currentGroup?.hospitals, records]);
 
   const filteredRecords = useMemo(() => {
     return records.filter((record) => {
       return Object.entries(filters).every(([key, value]) => {
         if (!value) return true;
+        if (key === DATAHUB_HEALTH_CENTER_FILTER) {
+          return Object.entries(record).some(([field, response]) => isHealthCenterField(field) && response === value);
+        }
         return record[key] === value;
       });
     });

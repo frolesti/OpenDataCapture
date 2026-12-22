@@ -15,7 +15,10 @@ const mocks = vi.hoisted(() => ({
   writeWorkbook: vi.fn<typeof import('xlsx').writeFileXLSX>(),
   records: [] as InstrumentRecord[],
   recordsOptions: undefined as undefined | { params: { groupId?: string; instrumentId?: string } },
-  store: { currentGroup: { id: 'thera-group', hospitals: [] }, currentUser: { id: 'admin', username: 'admin' } }
+  store: {
+    currentGroup: { id: 'thera-group', hospitals: [] as string[] },
+    currentUser: { id: 'admin', username: 'admin' }
+  }
 }));
 const infos = Object.entries(THERA_NAMES).map(([visit, name]) => ({
   id: visit,
@@ -96,11 +99,51 @@ function record(visit: string, value: number, patientCode = 'TH-01-01'): Instrum
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  mocks.store.currentGroup.hospitals = [];
   mocks.records = [record('V0', 2), record('V1', 4), record('V4', 7)];
 });
 afterEach(cleanup);
 
 describe('THERA datahub integration', () => {
+  it('retains the common filters without any records for THERA, ORION and other instruments', async () => {
+    mocks.records = [];
+    mocks.store.currentGroup.hospitals = ['Configured center'];
+    const { result } = renderHook(() => useGlobalInstrumentVisualization());
+    for (const id of [THERA_UNIFIED_OPTION_ID, '__ORION_PR_2026__', 'omega']) {
+      act(() => result.current.setInstrumentId(id));
+      await waitFor(() => expect(result.current.records).toHaveLength(0));
+      expect(Object.keys(result.current.filterOptions)).toEqual(['__healthCenter__', '__subjectId__']);
+      expect([...result.current.filterOptions.__healthCenter__]).toEqual(['Configured center']);
+    }
+  });
+
+  it('filters historical center field names consistently and retains options after filtering to zero', async () => {
+    mocks.records = [
+      {
+        ...record('V0', 2, 'patient-a'),
+        instrumentId: 'omega',
+        data: { patientID: 'a', Centro_atención_primaria: 'Center A' }
+      },
+      {
+        ...record('V0', 3, 'patient-b'),
+        instrumentId: 'omega',
+        data: { patientID: 'b', CENTRO_SANITARIO: 'Center B' }
+      },
+      { ...record('V0', 4, 'patient-c'), instrumentId: 'omega', data: { patientID: 'c', site_hospital: 'Center C' } }
+    ];
+    const { result } = renderHook(() => useGlobalInstrumentVisualization());
+    act(() => result.current.setInstrumentId('omega'));
+    await waitFor(() => expect(result.current.records).toHaveLength(3));
+    for (const center of ['Center A', 'Center B', 'Center C']) {
+      act(() => result.current.setFilter('__healthCenter__', center));
+      expect(result.current.records).toHaveLength(1);
+    }
+    act(() => result.current.setFilter('__healthCenter__', 'No results'));
+    expect(result.current.records).toHaveLength(0);
+    expect([...result.current.filterOptions.__healthCenter__!]).toEqual(['Center A', 'Center B', 'Center C']);
+    act(() => result.current.setFilter('__healthCenter__', null));
+    expect(result.current.records).toHaveLength(3);
+  });
   it('exports only the requested visible patient IDs to CSV and Excel, never a hidden or unselected patient', async () => {
     mocks.records = [record('V0', 2, 'patient-a'), record('V0', 8, 'patient-b')];
     const { result } = renderHook(() => useGlobalInstrumentVisualization());

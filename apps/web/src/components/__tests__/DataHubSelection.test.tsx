@@ -10,6 +10,11 @@ const mocks = vi.hoisted(() => ({
   archive: vi.fn(),
   download: vi.fn(),
   notify: vi.fn(),
+  instrumentId: 'omega',
+  filterOptions: {
+    __healthCenter__: new Set<string>(),
+    __subjectId__: new Set<string>()
+  },
   filters: {} as { [key: string]: string },
   records: Array.from({ length: 20 }, (_, index) => ({
     __id__: `row-${index}`,
@@ -43,14 +48,10 @@ vi.mock('@/utils/record-pdf-download', () => ({ createPatientPdfArchive: mocks.a
 vi.mock('@/hooks/useGlobalInstrumentVisualization', () => ({
   useGlobalInstrumentVisualization: () => ({
     dl: mocks.dl,
-    filterOptions: {
-      __subjectId__: new Set(['group$doctor-0', 'group$doctor-1']),
-      SITE_HOSPITAL: new Set(['Hospital universitario con nombre largo']),
-      INSTITUCION: new Set(['Institución clínica con nombre largo'])
-    },
+    filterOptions: mocks.filterOptions,
     filters: mocks.filters,
     instrument: { internal: { name: 'OMEGA_FF_AP_2025' } },
-    instrumentId: 'omega',
+    instrumentId: mocks.instrumentId,
     instrumentOptions: {},
     records: mocks.records,
     setFilter: vi.fn(),
@@ -110,55 +111,79 @@ vi.mock('@douglasneuroinformatics/libui/components', async (importOriginal) => (
 }));
 import { Route } from '../../routes/_app/datahub';
 const Component = Route.options.component as ComponentType;
+const allRecords = mocks.records;
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.filters = {};
+  mocks.records = allRecords;
+  mocks.instrumentId = 'omega';
+  mocks.filterOptions = {
+    __healthCenter__: new Set(['Hospital de ejemplo']),
+    __subjectId__: new Set(['group$doctor-0', 'group$doctor-1'])
+  };
   mocks.archive.mockResolvedValue(new Blob(['zip']));
 });
 afterEach(cleanup);
 
-it('keeps downloads beside the audit action and outside filters; selects filtered patients across pagination for CSV and ZIP', async () => {
+it('reveals PDF selection only on request, keeps the fraction in the download button and selects across pages', async () => {
   render(<Component />);
   const header = screen.getByTestId('datahub-header-actions');
   expect(within(header).getByRole('button', { name: 'Registro de cambios' })).toBeTruthy();
   expect(header.contains(screen.getByLabelText('Download format'))).toBe(true);
   expect(within(screen.getByTestId('datahub-filters')).queryByLabelText('Download format')).toBeNull();
-  fireEvent.click(screen.getByLabelText('Seleccionar todos los resultados filtrados'));
-  expect(screen.getByRole('status').textContent).toBe('20 seleccionados de 20');
-  fireEvent.click(screen.getByTestId('next-page-button'));
-  expect((screen.getByLabelText('Seleccionar paciente patient-19') as HTMLInputElement).checked).toBe(true);
+  expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  expect(screen.queryByTestId('datahub-selection')).toBeNull();
   fireEvent.change(screen.getByLabelText('Download format'), { target: { value: 'CSV' } });
   expect(mocks.dl).toHaveBeenLastCalledWith(
     'CSV',
     mocks.records.map((row) => row.__id__)
   );
   fireEvent.change(screen.getByLabelText('Download format'), { target: { value: 'PDF (ZIP)' } });
+  expect(mocks.archive).not.toHaveBeenCalled();
+  expect(within(header).getByRole('status').textContent).toBe('0 / 20');
+  expect((screen.getByRole('button', { name: 'Descargar PDF 0 / 20' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByLabelText('Seleccionar todos los resultados filtrados'));
+  expect(within(header).getByRole('status').textContent).toBe('20 / 20');
+  expect(screen.getByTestId('datahub-selection').textContent).toBe('Seleccionar todo');
+  fireEvent.click(screen.getByTestId('next-page-button'));
+  expect((screen.getByLabelText('Seleccionar paciente patient-19') as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(screen.getByLabelText('Seleccionar paciente patient-19'));
+  fireEvent.click(screen.getByRole('button', { name: 'Descargar PDF 19 / 20' }));
   await waitFor(() => expect(mocks.download).toHaveBeenCalled());
-  expect(mocks.archive).toHaveBeenCalledWith(mocks.records, expect.any(Function));
+  expect(mocks.archive).toHaveBeenCalledWith(mocks.records.slice(0, 19), expect.any(Function));
+  await waitFor(() => expect(screen.queryAllByRole('checkbox')).toHaveLength(0));
 });
 
-it('downloads a single selection; clears selection on search/filter changes and does not restore stale selection when reverting them', async () => {
+it('cancels selection and clears it on search/filter changes without restoring stale selections', async () => {
   const { rerender } = render(<Component />);
+  const start = () => fireEvent.change(screen.getByLabelText('Download format'), { target: { value: 'PDF (ZIP)' } });
+  start();
   fireEvent.click(screen.getByLabelText('Seleccionar paciente patient-1'));
   expect((screen.getByLabelText('Seleccionar todos los resultados filtrados') as HTMLInputElement).indeterminate).toBe(
     true
   );
-  fireEvent.change(screen.getByLabelText('Download format'), { target: { value: 'Excel' } });
-  expect(mocks.dl).toHaveBeenLastCalledWith('Excel', ['row-1']);
+  expect(screen.getByRole('status').textContent).toBe('1 / 20');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar selección PDF' }));
+  expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  start();
+  expect(screen.getByRole('status').textContent).toBe('0 / 20');
+  fireEvent.click(screen.getByLabelText('Seleccionar paciente patient-1'));
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'doctor-19' } });
-  expect(screen.getByRole('status').textContent).toBe('0 seleccionados de 1');
+  expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
   fireEvent.change(screen.getByLabelText('Download format'), { target: { value: 'CSV' } });
   expect(mocks.dl).toHaveBeenLastCalledWith('CSV', ['row-19']);
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
-  expect(screen.getByRole('status').textContent).toBe('0 seleccionados de 20');
+  start();
+  expect(screen.getByRole('status').textContent).toBe('0 / 20');
   fireEvent.click(screen.getByLabelText('Seleccionar paciente patient-0'));
   mocks.filters = { __subjectId__: 'group$doctor-0' };
   rerender(<Component />);
-  expect(screen.getByRole('status').textContent).toBe('0 seleccionados de 20');
+  expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
   mocks.filters = {};
   rerender(<Component />);
-  expect(screen.getByRole('status').textContent).toBe('0 seleccionados de 20');
+  start();
+  expect(screen.getByRole('status').textContent).toBe('0 / 20');
 });
 
 it('disables repeated downloads while creating the archive and reports failure without downloading a partial ZIP', async () => {
@@ -172,10 +197,24 @@ it('disables repeated downloads while creating the archive and reports failure w
   const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   render(<Component />);
   fireEvent.change(screen.getByLabelText('Download format'), { target: { value: 'PDF (ZIP)' } });
-  expect((screen.getByLabelText('Download format') as HTMLSelectElement).disabled).toBe(true);
+  fireEvent.click(screen.getByLabelText('Seleccionar paciente patient-1'));
+  fireEvent.click(screen.getByRole('button', { name: 'Descargar PDF 1 / 20' }));
+  expect((screen.getByRole('button', { name: 'Generando PDF 0 / 1' }) as HTMLButtonElement).disabled).toBe(true);
   rejectArchive(new Error('PDF generation failed'));
   await waitFor(() => expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' })));
   expect(mocks.download).not.toHaveBeenCalled();
-  expect((screen.getByLabelText('Download format') as HTMLSelectElement).disabled).toBe(false);
+  expect((screen.getByRole('button', { name: 'Descargar PDF 1 / 20' }) as HTMLButtonElement).disabled).toBe(false);
   log.mockRestore();
+});
+
+it('keeps distinct center and investigator filters when both option sets and the study are empty', () => {
+  mocks.records = [];
+  mocks.filterOptions = { __healthCenter__: new Set(), __subjectId__: new Set() };
+  const { rerender } = render(<Component />);
+  expect(within(screen.getByTestId('datahub-filters')).getAllByRole('combobox')).toHaveLength(2);
+  expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  mocks.instrumentId = '__ORION_PR_2026__';
+  rerender(<Component />);
+  expect(within(screen.getByTestId('datahub-filters')).getAllByRole('combobox')).toHaveLength(2);
+  expect((screen.getByLabelText('Download format') as HTMLSelectElement).disabled).toBe(true);
 });

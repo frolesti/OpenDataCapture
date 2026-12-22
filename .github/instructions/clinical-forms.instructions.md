@@ -217,10 +217,14 @@ applyTo: 'apps/playground/src/instruments/production-documents/**/*.ts,apps/play
   No eliminar una visita necessaria per validar altres visites que es conserven.
 - Al DataHub, posar la descarrega a la capcalera, al costat del registre de
   canvis, fora dels filtres. En escriptori els filtres van en una sola fila.
-  La seleccio inclou tots els resultats filtrats, tambe fora de la pagina actual,
-  i es buida quan canvien estudi, grup, filtres o cerca. Descarregar nomes els
-  seleccionats; sense seleccio, tots els resultats filtrats. CSV i Excel respecten
-  el mateix abast que el ZIP amb un PDF per pacient. No generar ZIP parcials
+  Activar les caselles nomes des de Descarregar > PDF. Mostrar seleccionats/total
+  i la confirmacio al bloc de descarrega, i nomes Seleccionar tot sobre la taula.
+  La seleccio inclou totes les pagines filtrades i es buida en canviar estudi,
+  grup, filtres o cerca, o en cancel·lar. PDF requereix seleccio explicita;
+  CSV i Excel exporten tots els resultats filtrats. Mantenir els filtres de
+  centre i investigador dels administradors fins i tot sense registres; no
+  deduplicar controls diferents perque les opcions siguin buides o identiques.
+  Generar un PDF per pacient dins del ZIP. No generar ZIP parcials
   si falla un formulari ni afegir eliminacio massiva sense aprovacio.
 - Nomes `admin` te privilegis administratius. La resta de comptes son
   investigadors, sense permisos addicionals que els elevin. Aplicar-ho a l'API

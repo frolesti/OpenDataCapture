@@ -15,7 +15,7 @@ import type { InstrumentRecordsExport } from '@opendatacapture/schemas/instrumen
 import { removeSubjectIdScope } from '@opendatacapture/subject-utils';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import axios from 'axios';
-import { ClipboardList, Edit, Trash2 } from 'lucide-react';
+import { ClipboardList, Download, Edit, Trash2, X } from 'lucide-react';
 import { unparse } from 'papaparse';
 
 import { PageHeader } from '@/components/PageHeader';
@@ -53,7 +53,8 @@ const RouteComponent = () => {
   const [selectedRecordId, setSelectedRecordId] = useState<null | string>(null);
   const [deleteAllVisits, setDeleteAllVisits] = useState(false);
   const [selection, setSelection] = useState<{ ids: string[]; scope: string }>({ ids: [], scope: '' });
-  const [pdfProgress, setPdfProgress] = useState<null | number>(null);
+  const [pdfSelectionScope, setPdfSelectionScope] = useState<null | string>(null);
+  const [pdfProgress, setPdfProgress] = useState<null | { completed: number; total: number }>(null);
 
   const currentGroup = useAppStore((store) => store.currentGroup);
   const currentUser = useAppStore((store) => store.currentUser);
@@ -75,8 +76,7 @@ const RouteComponent = () => {
     instrumentOptions,
     records,
     setFilter,
-    setInstrumentId,
-    setMinDate
+    setInstrumentId
   } = useGlobalInstrumentVisualization();
   const { data: subjects } = useSubjectsQuery({ params: { groupId: currentGroup?.id } });
 
@@ -106,38 +106,46 @@ const RouteComponent = () => {
   const selectionScope = JSON.stringify([currentGroup?.id, instrumentId, filters, searchTerm]);
   useEffect(() => {
     setSelection({ ids: [], scope: selectionScope });
+    setPdfSelectionScope(null);
   }, [selectionScope]);
   const selectedIds =
     selection.scope === selectionScope
       ? selection.ids.filter((id) => visibleRecords.some((record) => record.__id__ === id))
       : [];
-  const downloadRecords = selectedIds.length
-    ? visibleRecords.filter((record) => selectedIds.includes(record.__id__))
-    : visibleRecords;
   const supportsPdf =
     instrumentId === THERA_UNIFIED_OPTION_ID ||
     instrumentId === '__ORION_PR_2026__' ||
     instrument?.internal?.name === 'OMEGA_FF_AP_2025' ||
     instrument?.internal?.name === 'ESTUDI_OSTEOPOROSIS';
+  const isSelectingPdf = supportsPdf && pdfSelectionScope === selectionScope;
   const toggleSelected = (id: string) =>
     setSelection({
       ids: selectedIds.includes(id) ? selectedIds.filter((selected) => selected !== id) : [...selectedIds, id],
       scope: selectionScope
     });
-  const handlePatientDownload = async (option: 'CSV' | 'Excel' | 'PDF (ZIP)') => {
+  const handlePatientDownload = (option: 'CSV' | 'Excel' | 'PDF (ZIP)') => {
     if (option !== 'PDF (ZIP)') {
       dl(
         option,
-        downloadRecords.map((record) => record.__id__)
+        visibleRecords.map((record) => record.__id__)
       );
       return;
     }
-    setPdfProgress(0);
+    setSelection({ ids: [], scope: selectionScope });
+    setPdfSelectionScope(selectionScope);
+  };
+  const handlePdfDownload = async () => {
+    const downloadRecords = visibleRecords.filter((record) => selectedIds.includes(record.__id__));
+    setPdfProgress({ completed: 0, total: downloadRecords.length });
     try {
-      const archive = await createPatientPdfArchive(downloadRecords, setPdfProgress);
+      const archive = await createPatientPdfArchive(downloadRecords, (completed) =>
+        setPdfProgress({ completed, total: downloadRecords.length })
+      );
       await download(`CRF-${new Date().toISOString().replaceAll(':', '-')}.zip`, archive, {
         blobType: 'application/zip'
       });
+      setPdfSelectionScope(null);
+      setSelection({ ids: [], scope: selectionScope });
     } catch (error) {
       console.error('Cannot download the selected patient PDFs', error);
       addNotification({
@@ -253,13 +261,44 @@ const RouteComponent = () => {
               } as any)}
             </Button>
           )}
-          {instrumentId ? (
+          {isSelectingPdf || pdfProgress !== null ? (
+            <div className="flex items-center gap-1" data-testid="datahub-pdf-download">
+              <Button
+                className="gap-2"
+                disabled={selectedIds.length === 0 || pdfProgress !== null}
+                variant="outline"
+                onClick={() => void handlePdfDownload()}
+              >
+                <Download className="h-4 w-4" />
+                {pdfProgress !== null
+                  ? t({ en: 'Generant PDF', fr: 'Generando PDF' })
+                  : t({ en: 'Descarregar PDF', fr: 'Descargar PDF' })}
+                <span aria-live="polite" className="tabular-nums" role="status">
+                  {pdfProgress !== null
+                    ? `${pdfProgress.completed} / ${pdfProgress.total}`
+                    : `${selectedIds.length} / ${visibleRecords.length}`}
+                </span>
+              </Button>
+              <Button
+                aria-label={t({ en: 'Cancel·lar selecció PDF', fr: 'Cancelar selección PDF' })}
+                disabled={pdfProgress !== null}
+                size="icon"
+                variant="ghost"
+                onClick={() => {
+                  setPdfSelectionScope(null);
+                  setSelection({ ids: [], scope: selectionScope });
+                }}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : instrumentId ? (
             <ActionDropdown
               className="w-auto"
               data-testid="datahub-download-dropdown"
-              disabled={downloadRecords.length === 0 || pdfProgress !== null}
+              disabled={visibleRecords.length === 0}
               options={supportsPdf ? ['CSV', 'Excel', 'PDF (ZIP)'] : ['CSV', 'Excel']}
-              title={pdfProgress !== null ? `${pdfProgress} / ${downloadRecords.length}` : t('core.download')}
+              title={t('core.download')}
               onSelection={(option: 'CSV' | 'Excel' | 'PDF (ZIP)') => void handlePatientDownload(option)}
             />
           ) : (
@@ -291,119 +330,38 @@ const RouteComponent = () => {
             value={searchTerm}
             onValueChange={setSearchTerm}
           />
-          <React.Fragment>
-            <div className="min-w-0 [&_button>span]:truncate [&_button]:w-full [&_button]:min-w-0">
-              <SelectInstrument options={instrumentOptions} value={instrumentId} onSelect={setInstrumentId} />
-            </div>
-            <React.Fragment>
-              {instrumentId ? (
-                <React.Fragment>
-                  {(() => {
-                    // Collapse duplicate health-center filters (there can be multiple keys
-                    // that conceptually represent the same health centre). We keep the
-                    // first encountered health-center key and skip subsequent ones.
-                    const seenHealthCenter = { value: false };
-                    // Only admins should see subject / health-center / doctor filters
-                    const isAdmin = currentUser?.basePermissionLevel === 'ADMIN';
-
-                    const rawEntries = Object.entries(filterOptions);
-
-                    // Build entries list but skip subject/healthcenter/doctor filters for non-admins
-                    const entries = rawEntries.filter(([key]) => {
-                      if (isAdmin) return true;
-                      if (key === '__subjectId__') return false;
-                      const normalizedKey = key.toUpperCase();
-                      if (
-                        normalizedKey === 'CENTRO_ATENCION_PRIMARIA' ||
-                        normalizedKey === 'CENTRO_SANITARIO' ||
-                        (normalizedKey.includes('CENTRO') && normalizedKey.includes('PRIMARIA')) ||
-                        normalizedKey.includes('MEDICO') ||
-                        normalizedKey.includes('DOCTOR') ||
-                        normalizedKey.includes('PROFESIONAL')
-                      ) {
-                        return false;
-                      }
-                      return true;
-                    });
-
-                    // Further deduplicate health-center-like selectors by option set.
-                    const seenOptionSets = new Set<string>();
-                    return entries
-                      .filter(([key, options]) => {
-                        const normalizedOptions = Array.from(options).slice().sort();
-                        const keyForSet = JSON.stringify(normalizedOptions);
-                        if (seenOptionSets.has(keyForSet)) return false;
-                        seenOptionSets.add(keyForSet);
-                        return true;
-                      })
-                      .map(([key, options]) => {
-                        const normalizedKey = key.toUpperCase();
-                        const isHealthCenter =
-                          normalizedKey === 'SITE_HOSPITAL' ||
-                          normalizedKey === 'CENTRO_ATENCION_PRIMARIA' ||
-                          normalizedKey === 'CENTRO_SANITARIO' ||
-                          (normalizedKey.includes('CENTRO') && normalizedKey.includes('PRIMARIA'));
-
-                        let label = key;
-                        if (key === '__subjectId__') {
-                          label = t({
-                            en: 'INVESTIGATOR',
-                            fr: 'INVESTIGADORES'
-                          }).toUpperCase();
-                        } else if (isHealthCenter) {
-                          label = t({
-                            en: 'Centre Sanitari',
-                            fr: 'Centro Sanitario'
-                          }).toUpperCase();
-                        }
-
-                        return (
-                          <Select
-                            key={key}
-                            value={filters[key] ?? 'ALL'}
-                            onValueChange={(val) => setFilter(key, val === 'ALL' ? null : val)}
-                          >
-                            <SelectTrigger className="w-full min-w-0 [&>span]:truncate">
-                              <Select.Value placeholder={label} />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="ALL">
-                                {key === '__subjectId__'
-                                  ? t({
-                                      en: 'All investigators',
-                                      fr: 'Todos los investigadores'
-                                    })
-                                  : isHealthCenter
-                                    ? t('datahub.filters.allHealthCenters')
-                                    : `${t('datahub.filters.all')} ${key}`}
-                              </SelectItem>
-                              {(() => {
-                                const visibleOptions =
-                                  key === '__subjectId__'
-                                    ? Array.from(
-                                        new Map(
-                                          Array.from(options).map((opt) => [removeSubjectIdScope(opt), opt])
-                                        ).entries()
-                                      )
-                                    : Array.from(options).map((opt) => [opt, opt] as const);
-
-                                return visibleOptions.map(([label, value]) => (
-                                  <SelectItem key={value} value={value}>
-                                    {label}
-                                  </SelectItem>
-                                ));
-                              })()}
-                            </SelectContent>
-                          </Select>
-                        );
-                      });
-                  })()}
-                </React.Fragment>
-              ) : null}
-            </React.Fragment>
-          </React.Fragment>
+          <div className="min-w-0 [&_button>span]:truncate [&_button]:w-full [&_button]:min-w-0">
+            <SelectInstrument options={instrumentOptions} value={instrumentId} onSelect={setInstrumentId} />
+          </div>
+          {instrumentId &&
+            isAdminUser &&
+            Object.entries(filterOptions).map(([key, options]) => {
+              const isInvestigator = key === '__subjectId__';
+              const allLabel = isInvestigator
+                ? t({ en: 'Tots els investigadors', fr: 'Todos los investigadores' })
+                : t('datahub.filters.allHealthCenters');
+              return (
+                <Select
+                  key={key}
+                  value={filters[key] ?? 'ALL'}
+                  onValueChange={(value) => setFilter(key, value === 'ALL' ? null : value)}
+                >
+                  <SelectTrigger className="w-full min-w-0 [&>span]:truncate">
+                    <Select.Value placeholder={allLabel} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">{allLabel}</SelectItem>
+                    {Array.from(options).map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {isInvestigator ? removeSubjectIdScope(value) : value}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              );
+            })}
         </div>
-        {instrumentId && (
+        {isSelectingPdf && (
           <div className="mb-3 flex flex-wrap items-center gap-3" data-testid="datahub-selection">
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -425,31 +383,8 @@ const RouteComponent = () => {
                   })
                 }
               />
-              {t({ en: 'Seleccionar tots els resultats filtrats', fr: 'Seleccionar todos los resultados filtrados' })}
+              {t({ en: 'Seleccionar tot', fr: 'Seleccionar todo' })}
             </label>
-            <span className="text-sm" role="status">
-              {t({
-                en: `${selectedIds.length} seleccionats de ${visibleRecords.length}`,
-                fr: `${selectedIds.length} seleccionados de ${visibleRecords.length}`
-              })}
-            </span>
-            {selectedIds.length > 0 && (
-              <Button
-                disabled={pdfProgress !== null}
-                variant="ghost"
-                onClick={() => setSelection({ ids: [], scope: selectionScope })}
-              >
-                {t({ en: 'Netejar selecció', fr: 'Limpiar selección' })}
-              </Button>
-            )}
-            {selectedIds.length === 0 && (
-              <span className="text-muted-foreground text-sm">
-                {t({
-                  en: 'Sense selecció, es descarreguen tots els resultats filtrats.',
-                  fr: 'Sin selección, se descargan todos los resultados filtrados.'
-                })}
-              </span>
-            )}
           </div>
         )}
         {instrumentId ? (
@@ -472,7 +407,7 @@ const RouteComponent = () => {
                   const patientCode = record.patientID ?? record.patient_code ?? record.user_code;
                   const patientLabel =
                     typeof patientCode === 'string' || typeof patientCode === 'number' ? patientCode : id;
-                  const selectionCheckbox = (
+                  const selectionCheckbox = isSelectingPdf && (
                     <input
                       aria-label={t({
                         en: `Seleccionar pacient ${patientLabel}`,
